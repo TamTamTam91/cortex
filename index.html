@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cortex</title>
+<meta name="theme-color" content="#3B30C4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14161B" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cortex">
+<meta name="referrer" content="no-referrer">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a partner who tells Giacomo what to do next, in plain Italian.
+   IDEA: one calm page per question: what now, which project, which idea, which page.
+   PICTURE: the working app: Oggi, le tue cose, progetti, idee, spazi (vita privata, lavoro), trova.
+   COLOUR and TYPE: pale grey ground, white cards, indigo accent, project colours; Inter Tight.
+   LAYOUT: sidebar plus content; under 760px a slim top bar with «Rileggi» and five tabs at the bottom. Details open in a dialog. */
+:root{color-scheme:light dark;
+--bg:light-dark(#F3F4F6,#0F1115);--side:light-dark(#FBFBFC,#14161B);--card:light-dark(#FFFFFF,#191C22);
+--ink:light-dark(#0F1115,#ECEDEF);--ink2:light-dark(#3D424D,#C3C7CF);--muted:light-dark(#5F6572,#A3A8B3);
+--line:light-dark(#E2E5EA,#2A2E36);--line2:light-dark(#EEF0F3,#23262D);--soft:light-dark(#F3F4F6,#20232A);
+--acc:light-dark(#3B30C4,#9C96FF);--accs:light-dark(#EAE8FF,#26244A);--acci:light-dark(#2A2196,#C9C6FF);
+--ok:light-dark(#047857,#4ADE80);--warn:light-dark(#B45309,#F5A25D);--bad:light-dark(#B91C1C,#F87171);
+--warns:light-dark(#FFF4E5,#2E2416);--oks:light-dark(#E2F3EC,#14281F);--bads:light-dark(#FDECEC,#2E1717)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'Inter Tight','Inter',system-ui,sans-serif;overflow-x:clip}
+a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.shell{display:flex;min-height:100vh}
+aside{flex:0 0 248px;background:var(--side);border-right:1px solid var(--line);padding:18px 14px 24px;display:flex;flex-direction:column;gap:16px;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{display:flex;align-items:center;gap:10px;padding:0 6px;color:var(--ink)}
+.brand:hover{text-decoration:none}
+.brand b{font-size:17px;letter-spacing:-.02em;display:block}.brand small{color:var(--muted);font-size:11px}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav a,.plink{display:flex;align-items:center;gap:10px;min-height:36px;padding:0 10px;border-radius:8px;color:var(--ink2);font-size:14px;font-weight:500}
+.nav a:hover,.plink:hover{background:var(--soft);text-decoration:none}
+.nav a[aria-current=page],.plink[aria-current=page]{background:var(--accs);color:var(--acci);font-weight:700}
+.nav .n{margin-left:auto;font-size:12px;color:var(--muted);font-weight:500}
+.subnav{display:flex;flex-direction:column;gap:1px}
+.subnav a{min-height:30px;padding-left:30px;font-size:13px}
+.lbl{padding:0 10px 4px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.dot{width:9px;height:9px;border-radius:50%;flex:none;display:inline-block}
+.health{margin-top:auto;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.linkbtn{border:0;background:none;color:var(--acc);font-weight:600;font-size:12px;padding:6px 0;min-height:32px}
+main{flex:1;padding:28px 36px 56px;display:flex;flex-direction:column;gap:20px;max-width:1200px}
+h1{margin:0;font-size:34px;font-weight:800;letter-spacing:-.035em;line-height:1.08;text-wrap:balance}
+h2{margin:0;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+h3{margin:0;font-size:20px;font-weight:800;letter-spacing:-.02em}
+.sub{color:var(--muted);font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;display:flex;flex-direction:column;gap:10px;flex:1 1 300px}
+.card.w2{flex:2 1 520px}
+main>.card,main>details.card,main>section.card{flex:none}
+.ch{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.ch a{font-size:13px;font-weight:600}
+.it{display:flex;flex-direction:column;gap:2px;flex:1}
+.it b{font-weight:600;font-size:15px;line-height:1.35}
+.it span{font-size:12.5px;color:var(--muted)}
+.thing{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line2);padding:12px 6px;color:inherit;border-radius:8px}
+.list .thing:first-child{border-top:0}
+.thing:hover{background:var(--soft)}
+.thing .dot{margin-top:7px}
+.thing .go{margin-left:auto;color:var(--muted);font-size:20px;line-height:1;align-self:center}
+.n1{display:inline-flex;width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:13px;font-weight:700;align-items:center;justify-content:center;flex:none}
+.punto{margin:0;font-size:18px;line-height:1.55;color:var(--ink);max-width:62ch}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600;background:var(--soft);color:var(--ink2);white-space:nowrap}
+.btn{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:6px;color:var(--ink)}
+.btn:hover{text-decoration:none;background:var(--soft)}
+.btn.p{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.x{color:var(--bad)}
+.btn:disabled{opacity:.5;cursor:default}
+.empty{color:var(--muted);font-size:14px;padding:4px 0;margin:0}
+.note{padding:10px 12px;border-radius:10px;font-size:14px;line-height:1.5}
+.note.w{background:var(--warns);color:var(--warn)}.note.e{background:var(--bads);color:var(--bad)}.note.i{background:var(--accs);color:var(--acci)}
+.seg{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.seg button{min-height:36px;padding:0 13px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-size:13.5px;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.tog{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--ink2);min-height:40px;cursor:pointer}
+.tog input{width:18px;height:18px;accent-color:var(--acc)}
+.cols{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}
+.col{flex:1 1 220px;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.idea{background:var(--card);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column}
+.idea .ib{display:flex;flex-direction:column;gap:6px;text-align:left;background:none;border:0;padding:10px 12px 6px;color:inherit;border-radius:12px}
+.idea .ib:hover{background:var(--soft)}
+.idea .mv{display:flex;gap:6px;padding:0 12px 10px}.idea .mv button{min-height:30px;padding:0 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);font-size:12px}
+.clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.band{height:8px;border-radius:14px 14px 0 0;margin:-18px -20px 6px}
+.big{font-size:28px;font-weight:800;letter-spacing:-.03em;line-height:1}
+details.card summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--ink2);min-height:28px;display:flex;align-items:center}
+.ld{display:inline-block;width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.ld{animation:none}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.code{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;color:var(--muted);margin:0}
+dialog{border:0;border-radius:16px;padding:0;max-width:640px;width:calc(100% - 24px);background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(15,17,21,.45)}
+.dlg{padding:22px 24px;display:flex;flex-direction:column;gap:12px;max-height:86vh;overflow:auto}
+.dlg .t{font-size:22px;letter-spacing:-.02em;text-transform:none;color:var(--ink);font-weight:800;line-height:1.25;margin:0}
+.dlg h4,.inl h4{margin:6px 0 0;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.dlg ol,.inl ol{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:6px;line-height:1.5}
+.links{display:flex;flex-wrap:wrap;gap:8px}
+.field{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:var(--ink2);flex:0 0 auto}
+.row>.field{flex:1 1 200px}
+.field input,.field textarea,.field select{min-height:42px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);font-size:16px;font-weight:400;color:var(--ink)}
+.inl{border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;background:var(--soft)}
+.inl .t{font-size:19px;font-weight:800;letter-spacing:-.02em;line-height:1.3;margin:0}
+.file{display:flex;gap:12px;align-items:center;padding:11px 6px;border-top:1px solid var(--line2)}
+.file:first-child{border-top:0}
+.ico{width:24px;height:24px;border-radius:6px;background:var(--soft);display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex:none;color:var(--ink2)}
+.page.on{outline:2px dashed var(--acc);background:var(--accs)}
+.crumbs{font-size:14px;color:var(--muted)}
+.page{gap:0;padding:10px 14px}
+.file .acts{margin-left:auto;display:flex;gap:4px;opacity:.55}.file:hover .acts,.file:focus-within .acts{opacity:1}
+.mini{border:0;background:none;font-size:12.5px;font-weight:600;color:var(--muted);padding:6px 8px;border-radius:8px;min-height:32px}.mini:hover{background:var(--soft);color:var(--ink)}.mini.x{color:var(--bad)}
+.rin{flex:1;min-height:40px;border:1px solid var(--acc);border-radius:8px;padding:6px 10px;font-size:15px;background:var(--card)}
+.addrow{display:block;width:100%;text-align:left;border:0;background:none;color:var(--muted);font-size:14.5px;padding:14px 6px;border-top:1px solid var(--line2);border-radius:8px;min-height:48px}
+.addrow:hover{background:var(--soft);color:var(--ink)}
+.addform{display:flex;flex-direction:column;gap:10px;padding:12px 6px;border-top:1px solid var(--line2)}
+.addform input#new-title{min-height:44px;border:0;border-bottom:2px solid var(--acc);font-size:18px;font-weight:600;padding:4px 2px;background:transparent;outline:none}
+.addform .seg button{min-height:36px}
+.kindup{min-height:36px;padding:0 13px;border-radius:99px;border:1px dashed var(--line);font-size:13.5px;font-weight:600;display:inline-flex;align-items:center;cursor:pointer;color:var(--ink2)}
+.ordrow{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line2)}.ordrow:first-child{border-top:0}.ordrow .thing{border-top:0}
+.ordb{display:flex;gap:4px}.ordb button{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:16px}
+.tappe{display:flex;flex-direction:column}
+.tp{display:flex;gap:12px;position:relative;padding-bottom:14px}.tp:before{content:'';position:absolute;left:7px;top:16px;bottom:0;width:2px;background:var(--line)}.tp:last-child:before{display:none}
+.tp i{width:16px;height:16px;border-radius:50%;border:2px solid var(--line);background:var(--card);flex:none;margin-top:2px;position:relative}
+.tp.fatto i{background:var(--ok);border-color:var(--ok)}.tp.adesso i{background:var(--acc);border-color:var(--acc);box-shadow:0 0 0 4px var(--accs)}
+.tp b{display:block;font-size:14.5px}.tp span{font-size:13px;color:var(--muted)}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opts button{min-height:48px;text-align:left;padding:10px 14px;border-radius:12px;border:1px solid var(--acc);background:var(--card);color:var(--acci);font-weight:600;font-size:15px}
+.opts button:hover{background:var(--accs)}
+.ans{display:flex;flex-direction:column;gap:8px}
+.ans textarea{min-height:84px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card);font-size:16px;resize:vertical}
+.chip.wait{background:var(--warns);color:var(--warn)}
+.alert{display:flex;flex-direction:column;gap:4px}
+.toastrow{display:flex;gap:12px;align-items:center;justify-content:space-between}
+.toastrow button{min-height:36px;padding:0 12px;border-radius:8px;border:1px solid currentColor;background:transparent;color:inherit;font-weight:700}
+.find{display:flex;gap:8px;align-items:center;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--muted);font-size:14px}
+.find:hover{text-decoration:none;background:var(--soft)}
+.findin{width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:17px;background:var(--card)}
+.hit{display:flex;flex-direction:column;gap:2px;padding:10px 6px;border-top:1px solid var(--line2)}.hit:first-child{border-top:0}
+.tabbar{display:none}
+@media(max-width:760px){.shell{flex-direction:column}aside{position:sticky;top:0;z-index:5;height:auto;flex:none;border-right:0;border-bottom:1px solid var(--line);flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:space-between;padding:8px 12px;gap:8px}
+aside .lbl,aside .plist,aside .nav,.subnav,.brand small,aside .hl{display:none}aside .find{min-height:36px;padding:0 10px;margin-left:auto}aside .health{margin:0;padding:4px 10px;border-radius:10px;flex:0 1 auto}
+main{padding:18px 14px 28px}h1{font-size:27px}.punto{font-size:17px}.dlg{padding:18px}
+.tabbar{display:flex;position:sticky;left:0;right:0;bottom:0;z-index:6;background:var(--side);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+.tabbar a{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;border-radius:10px;color:var(--muted);font-size:11.5px;font-weight:600}
+.tabbar a:hover{text-decoration:none}.tabbar a i{font-style:normal;font-size:18px;line-height:1}
+.tabbar a[aria-current=page]{color:var(--acci);background:var(--accs)}
+#toast{left:12px;right:12px!important;bottom:76px!important;max-width:none!important}}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside aria-label="Navigazione">
+  <a class="brand" href="#oggi"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="#0F1115"/><circle cx="9" cy="10" r="2.4" fill="#fff"/><circle cx="19" cy="9" r="2.4" fill="#8B85FF"/><circle cx="14" cy="19" r="2.4" fill="#fff"/><path d="M9 10L19 9M9 10L14 19M19 9L14 19" stroke="#fff" stroke-width="1.2" opacity=".6"/></svg><span><b>Cortex</b><small>Il cervello di Giacomo</small></span></a>
+  <nav class="nav" id="nav">
+    <a href="#oggi" data-v="oggi">Oggi</a>
+    <a href="#cose" data-v="cose">Le tue cose <span class="n" id="n-cose"></span></a>
+    <a href="#progetti" data-v="progetti">Progetti</a>
+    <a href="#idee" data-v="idee">Idee <span class="n" id="n-idee"></span></a>
+    <a href="#spazi" data-v="spazi">Spazi</a>
+    <a href="#vita" data-v="vita" style="padding-left:24px">Vita privata</a>
+    <div class="subnav" id="sub-vita"></div>
+    <a href="#lavoro" data-v="lavoro" style="padding-left:24px">Lavoro</a>
+    <div class="subnav" id="sub-lavoro"></div>
+  </nav>
+  <a class="find" href="#trova">⌕ Trova</a>
+  <div class="plist"><div class="lbl">Progetti</div><div id="plist" class="nav"></div></div>
+  <div class="health" id="health"><span><span class="ld"></span> Collegamento a Google…</span></div>
+</aside>
+<main id="view"><p class="sub"><span class="ld"></span> Carico Cortex…</p></main>
+</div>
+<nav class="tabbar" id="tabbar" aria-label="Sezioni">
+  <a href="#oggi" data-t="oggi"><i aria-hidden="true">◉</i>Oggi</a>
+  <a href="#cose" data-t="cose"><i aria-hidden="true">☰</i>Le tue cose</a>
+  <a href="#progetti" data-t="progetti"><i aria-hidden="true">▦</i>Progetti</a>
+  <a href="#idee" data-t="idee"><i aria-hidden="true">✦</i>Idee</a>
+  <a href="#spazi" data-t="spazi"><i aria-hidden="true">▤</i>Spazi</a>
+</nav>
+<dialog id="dlg" aria-labelledby="dlg-t"><div class="dlg" id="dlg-body"></div></dialog>
+<div id="toast" class="note i" role="status" hidden style="position:fixed;right:20px;bottom:20px;max-width:420px;box-shadow:0 8px 24px rgba(0,0,0,.15);z-index:9"></div>
+<script>
+/* Cortex app: Google sign-in and the Drive/Sheets calls that replace the claude.ai connectors.
+   The token lives only in sessionStorage for this window; nothing is sent anywhere except Google. */
+(function () {
+  const CLIENT_ID = '6162256215-edf9opbhblqnkvliv0tuhuigmb1k50v0.apps.googleusercontent.com';
+  const SCOPES = 'https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive';
+  const HINT = 'giac.mande91@gmail.com';
+  const K_TOK = 'cortex.tok', K_STATE = 'cortex.state', K_ROUTE = 'cortex.route', K_TRY = 'cortex.try';
+  const ss = {
+    get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { sessionStorage.setItem(k, v); } catch (e) { /* private mode */ } },
+    del(k) { try { sessionStorage.removeItem(k); } catch (e) { /* private mode */ } },
+  };
+  const redirectUri = () => location.origin + location.pathname;
+  const isReturn = (h) => /(^|&)(access_token|error)=/.test(h);
+
+  function startAuth(interactive) {
+    const st = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+    ss.set(K_STATE, st);
+    if (!isReturn(location.hash.slice(1))) ss.set(K_ROUTE, location.hash || '');
+    const p = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: redirectUri(), response_type: 'token', scope: SCOPES, include_granted_scopes: 'true', state: st, login_hint: HINT });
+    if (!interactive) p.set('prompt', 'none');
+    location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + p.toString());
+    return new Promise(() => {}); /* the page is leaving */
+  }
+
+  function readReturn() {
+    const h = location.hash.slice(1);
+    if (!isReturn(h)) return null;
+    const q = new URLSearchParams(h);
+    const st = ss.get(K_STATE); ss.del(K_STATE);
+    const route = ss.get(K_ROUTE) || ''; ss.del(K_ROUTE);
+    history.replaceState(null, '', location.pathname + location.search + route);
+    if (!st || q.get('state') !== st) return { error: 'state_mismatch' };
+    if (q.get('error')) return { error: q.get('error') };
+    const scope = q.get('scope') || '';
+    if (!/spreadsheets/.test(scope) || !/auth\/drive(\s|$)/.test(scope)) return { error: 'scope_missing' };
+    const exp = Date.now() + (Number(q.get('expires_in') || 3600) - 120) * 1000;
+    ss.set(K_TOK, JSON.stringify({ tok: q.get('access_token'), exp }));
+    ss.del(K_TRY);
+    return { ok: true };
+  }
+
+  function token() {
+    try { const t = JSON.parse(ss.get(K_TOK) || 'null'); return t && t.tok && t.exp > Date.now() ? t.tok : null; } catch (e) { return null; }
+  }
+  const expiresIn = () => { try { const t = JSON.parse(ss.get(K_TOK) || 'null'); return t ? t.exp - Date.now() : 0; } catch (e) { return 0; } };
+
+  function signInScreen(reason) {
+    const v = document.getElementById('view'); if (!v) return;
+    const why = reason === 'access_denied' ? 'Non hai dato il permesso. Senza, Cortex non può leggere le tue cose.'
+      : reason === 'scope_missing' ? 'Per funzionare Cortex ha bisogno di tutti e due i permessi: Fogli e Drive. Entra di nuovo e lascia spuntati entrambi.'
+      : reason && reason !== 'interaction_required' && reason !== 'login_required' && reason !== 'consent_required' ? 'L’accesso non è riuscito (' + String(reason).slice(0, 40) + '). Riprova.'
+      : 'Entra con il tuo account Google per vedere le tue cose. I dati restano nel tuo Google.';
+    v.innerHTML = '<section class="card" style="max-width:480px;margin:12vh auto 0;text-align:center"><h1 style="margin:0 0 8px">Cortex</h1><p class="sub" id="signin-why"></p><button type="button" class="btn p" id="signin-go" style="margin-top:8px;justify-content:center">Entra con Google</button></section>';
+    document.getElementById('signin-why').textContent = why;
+    document.getElementById('signin-go').addEventListener('click', () => startAuth(true));
+    const hl = document.getElementById('health'); if (hl) { hl.textContent = ''; hl.style.visibility = 'hidden'; }
+  }
+
+  /* ---------- the calls Cortex makes, answered by the Google APIs ---------- */
+  const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets/';
+  const DRIVE = 'https://www.googleapis.com/drive/v3/files';
+  const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
+  const FFIELDS = 'id,name,mimeType,modifiedTime,parents,webViewLink';
+  const mapFile = (f) => (f ? { id: f.id, title: f.name, mimeType: f.mimeType, modifiedTime: f.modifiedTime, parentId: (f.parents || [])[0] || '', viewUrl: f.webViewLink || '' } : f);
+  const v3query = (q) => String(q || '').replace(/\btitle\b(?=\s*(=|contains))/g, 'name').replace(/'([^']+)'\s+in\s+ancestors/g, "'$1' in parents");
+
+  async function api(server, url, init) {
+    const tok = token();
+    if (!tok) { await startAuth(false); }
+    const res = await fetch(url, { ...(init || {}), headers: { Authorization: 'Bearer ' + tok, ...((init && init.headers) || {}) } });
+    if (res.status === 401) { ss.del(K_TOK); await startAuth(false); }
+    if (!res.ok) {
+      let msg = ''; try { const j = await res.json(); msg = (j.error && (j.error.message || j.error.status)) || ''; } catch (e) { msg = res.statusText; }
+      const err = new Error(msg || ('HTTP ' + res.status)); err.server = server;
+      if (res.status === 429 || res.status >= 500) { err.code = 'server_unavailable'; err.retryable = true; err.retryAfterMs = 1500; }
+      else if (res.status === 403 && /insufficient|scope/i.test(msg)) { err.code = 'not_granted'; }
+      else err.code = 'tool_error';
+      throw err;
+    }
+    return res;
+  }
+
+  const GOOGLE_TYPE = (mime) => (/wordprocessingml|msword|text\/plain|text\/markdown|opendocument\.text/.test(mime) ? 'application/vnd.google-apps.document'
+    : /spreadsheetml|text\/csv/.test(mime) ? 'application/vnd.google-apps.spreadsheet' : '');
+
+  const tools = {
+    'Google Sheets:get_values': async (i) => (await api('Google Sheets', SHEETS + encodeURIComponent(i.spreadsheetId) + '/values/' + encodeURIComponent(i.range))).json(),
+    'Google Sheets:update_values': async (i) => (await api('Google Sheets', SHEETS + encodeURIComponent(i.spreadsheetId) + '/values/' + encodeURIComponent(i.range) + '?valueInputOption=USER_ENTERED', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ range: i.range, majorDimension: 'ROWS', values: i.values }),
+    })).json(),
+    'Google Drive:search_files': async (i) => {
+      const p = new URLSearchParams({ q: v3query(i.query), fields: 'files(' + FFIELDS + ')', pageSize: String(Math.min(i.pageSize || 100, 1000)), spaces: 'drive' });
+      if (i.orderBy) p.set('orderBy', i.orderBy);
+      const j = await (await api('Google Drive', DRIVE + '?' + p.toString())).json();
+      return { files: (j.files || []).map(mapFile) };
+    },
+    'Google Drive:read_file_content': async (i) => {
+      const meta = await (await api('Google Drive', DRIVE + '/' + encodeURIComponent(i.fileId) + '?fields=mimeType')).json();
+      const url = /^application\/vnd\.google-apps\./.test(meta.mimeType || '')
+        ? DRIVE + '/' + encodeURIComponent(i.fileId) + '/export?mimeType=text%2Fplain'
+        : DRIVE + '/' + encodeURIComponent(i.fileId) + '?alt=media';
+      return { fileContent: await (await api('Google Drive', url)).text() };
+    },
+    'Google Drive:update_file': async (i) => {
+      const body = {}; if (i.title) body.name = i.title;
+      const p = new URLSearchParams({ fields: FFIELDS }); if (i.parentId) p.set('addParents', i.parentId);
+      return mapFile(await (await api('Google Drive', DRIVE + '/' + encodeURIComponent(i.fileId) + '?' + p.toString(), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json());
+    },
+    'Google Drive:trash_file': async (i) => mapFile(await (await api('Google Drive', DRIVE + '/' + encodeURIComponent(i.fileId) + '?fields=' + FFIELDS, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }),
+    })).json()),
+    'Google Drive:create_file': async (i) => {
+      if (!i.base64Content) {
+        return mapFile(await (await api('Google Drive', DRIVE + '?fields=' + FFIELDS, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: i.title, mimeType: i.contentMimeType, parents: i.parentId ? [i.parentId] : undefined }),
+        })).json());
+      }
+      const meta = { name: i.title, parents: i.parentId ? [i.parentId] : undefined };
+      const gt = i.disableConversionToGoogleType ? '' : GOOGLE_TYPE(i.contentMimeType || '');
+      if (gt) meta.mimeType = gt;
+      const b = 'cortex' + Math.random().toString(36).slice(2);
+      const body = '--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(meta)
+        + '\r\n--' + b + '\r\nContent-Type: ' + (i.contentMimeType || 'application/octet-stream') + '\r\nContent-Transfer-Encoding: base64\r\n\r\n' + i.base64Content + '\r\n--' + b + '--';
+      return mapFile(await (await api('Google Drive', UPLOAD + '?uploadType=multipart&fields=' + FFIELDS, {
+        method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + b }, body,
+      })).json());
+    },
+  };
+
+  const shim = {
+    async callTool(server, tool, input) {
+      const fn = tools[server + ':' + tool];
+      if (!fn) { const e = new Error('Strumento non disponibile: ' + tool); e.code = 'tool_error'; e.server = server; throw e; }
+      return { payload: await fn(input || {}) };
+    },
+    async invalidate() { /* no cache in the app: every read goes to Google */ },
+  };
+
+  window.cortexGoogle = {
+    async ready() {
+      const back = readReturn();
+      if (back && back.error) {
+        const tries = Number(ss.get(K_TRY) || 0);
+        if (back.error === 'state_mismatch' && tries < 1) { ss.set(K_TRY, String(tries + 1)); return startAuth(false); }
+        signInScreen(back.error); return null;
+      }
+      if (token()) return shim;
+      const tries = Number(ss.get(K_TRY) || 0);
+      if (tries < 1) { ss.set(K_TRY, String(tries + 1)); return startAuth(false); }
+      signInScreen(''); return null;
+    },
+  };
+
+  /* coming back to the app after a while: renew the access quietly before it runs out */
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || !token()) return;
+    const dlg = document.getElementById('dlg');
+    if (expiresIn() < 5 * 60 * 1000 && !(dlg && dlg.open)) { ss.del(K_TRY); startAuth(false); }
+  });
+})();
+
+</script>
+<script>
+{
+const SHEET = '1V7nHWYNHz1Tp21gr8KRdnCOj2pSaDXnt00C8KzPJZqM';
+const SHEET_URL = 'https://docs.google.com/spreadsheets/d/' + SHEET + '/edit';
+const LEGGIMI = 'https://docs.google.com/document/d/1c-FTT8k1nrxfkHmSWxznnnlgteZ11qctn8-Tm925uW8/edit';
+const VITA = '1L212taHOUpcOMFPz-gw-KT5aigN35-R6';
+const LAVORO = '1BaHtvHsjnLJAJK6RziJwIM-HDYzX1ZLO';
+const AREE_VITA = [];
+const TABS = ['PROGETTI', 'IDEE', 'LINK', 'PER_TE', 'PUNTO', 'OGGI', 'DECISIONI', 'REGISTRO_AUTOMAZIONI', 'IMPOSTAZIONI'];
+const AREA = { LAVORO: ['Lavoro', '#2D5BD3'], PROGETTI: ['Progetti', '#6D4AFF'], VITA_PRIVATA: ['Vita privata', '#C0265E'] };
+const COLS = [['IN_ARRIVO', 'Nuove', 'light-dark(#FFF7E6,#2A2312)'], ['DA_SVILUPPARE', 'Da sviluppare', 'var(--accs)'], ['PROGETTO', 'Diventate progetti', 'var(--oks)'], ['ARCHIVIATA', 'Archiviate', 'var(--soft)']];
+const ALIAS = { cortex: 'SB', 'lean lab': 'LL', 'lean-up': 'LL', 'balæn': 'NH', balaen: 'NH' };
+const STW = { in_corso: 'in corso', in_revisione: 'da rivedere', da_avviare: 'da iniziare', pianificate: 'in programma', backlog: 'in lista', bloccate: 'ferma', altro: '' };
+const MAX_NOW = 7;
+const S = { mcp: null, tab: {}, err: {}, md: {}, files: {}, fname: {}, fparent: {}, ui: { f: 'TUTTO', ai: false, fi: 'TUTTE', aiMore: 40, ord: false, q: '' }, busy: false, dlg: null, del: false, newKind: null, adding: false, ren: null, delF: null, undo: null };
+S.fname[VITA] = 'Vita privata'; S.fname[LAVORO] = 'Lavoro';
+AREE_VITA.forEach((a) => { S.fname[a.id] = a.k; S.fparent[a.id] = VITA; });
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const safeUrl = (u) => (/^https:\/\//.test(String(u || '')) ? String(u) : '');
+const tz = { timeZone: 'Europe/Berlin' };
+const today = () => new Intl.DateTimeFormat('sv-SE', tz).format(new Date());
+const hm = () => new Intl.DateTimeFormat('it-IT', { ...tz, hour: '2-digit', minute: '2-digit' }).format(new Date());
+const stamp = () => today() + ' ' + hm();
+const unesc = (s) => String(s || '').replace(/\\([\\`*_{}\[\]()#+\-.!|>~<])/g, '$1');
+const clean = (s) => unesc(s).replace(/\*\*/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/`/g, '').trim();
+const unwrap = (p) => (p && typeof p === 'object' && p.content && !Array.isArray(p.content) && !p.values && !p.files && !p.labels && p.fileContent === undefined ? p.content : p);
+const GG = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'];
+const MM = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+function giorno(s) {
+  const m = String(s || '').match(/(\d{4})-(\d{2})-(\d{2})/); if (!m) return '';
+  const d = Date.UTC(+m[1], +m[2] - 1, +m[3]); const t = today().split('-'); const diff = Math.round((d - Date.UTC(+t[0], +t[1] - 1, +t[2])) / 86400000);
+  if (diff === 0) return 'oggi'; if (diff === -1) return 'ieri'; if (diff === 1) return 'domani';
+  return GG[new Date(d).getUTCDay()] + ' ' + (+m[3]) + ' ' + MM[+m[2] - 1];
+}
+
+function errText(e) {
+  const s = e && e.server ? e.server : 'il collegamento';
+  switch (e && e.code) {
+    case 'needs_reauth': return 'Entra di nuovo con Google: chiudi l\u2019app e riaprila.';
+    case 'server_not_connected': return 'Aggiungi ' + s + ' in claude.ai, Impostazioni, Connettori.';
+    case 'selection_required': return 'Scegli quale ' + s + ' usare: claude.ai te lo chiede in alto.';
+    case 'not_in_manifest': case 'approval_required': case 'consent_required': return 'Serve il tuo permesso per ' + s + '. Premi «Rileggi» e consenti.';
+    case 'server_unavailable': return s + ' non risponde in questo momento. Riprova tra poco.';
+    case 'not_granted': case 'capability_disabled': case 'capability_removed': return 'Cortex non ha il permesso di leggere questi file. Chiudi l\u2019app, riaprila ed entra di nuovo con Google.';
+    case 'tool_error': return s + ' ha risposto con un errore: ' + (e.message || '').slice(0, 160);
+    default: return (e && e.message ? e.message : 'Errore sconosciuto').slice(0, 200);
+  }
+}
+async function call(server, tool, input, cache) {
+  const opt = cache === undefined ? { cache: { staleTime: 60000, gcTime: 86400000 } } : cache;
+  try { return unwrap((await S.mcp.callTool(server, tool, input, opt)).payload); }
+  catch (e) {
+    if (e && e.retryable && opt.cache !== false) { await new Promise((r) => setTimeout(r, Math.min(e.retryAfterMs || 1500, 8000) + Math.random() * 500)); return unwrap((await S.mcp.callTool(server, tool, input, opt)).payload); }
+    throw e;
+  }
+}
+async function readTab(name, fresh) {
+  const p = await call('Google Sheets', 'get_values', { spreadsheetId: SHEET, range: name + '!A:Z' }, fresh ? { cache: { refresh: true, staleTime: 60000, gcTime: 86400000 } } : undefined);
+  const v = (p && p.values) || []; const h = v[0] || [];
+  return v.slice(1).map((r, i) => { const o = { _row: i + 2 }; h.forEach((k, j) => { o[k] = r[j] ?? ''; }); return o; }).filter((o) => Object.keys(o).some((k) => k !== '_row' && o[k] !== ''));
+}
+async function loadTabs(fresh) {
+  await Promise.all(TABS.map(async (t) => { try { S.tab[t] = await readTab(t, fresh); delete S.err[t]; } catch (e) { S.err[t] = e; S.tab[t] = S.tab[t] || []; } }));
+}
+const T = (n) => S.tab[n] || [];
+const projects = () => T('PROGETTI');
+const active = () => projects().filter((p) => p.Stato === 'ATTIVO');
+const proj = (id) => projects().find((p) => p.ID === id);
+function safeColor(c) { return /^#[0-9a-fA-F]{6}$/.test(c || '') ? c : '#8E8E96'; }
+const pcolor = (id) => safeColor((proj(id) || {}).Colore);
+function pidOf(name) {
+  const n = String(name || '').trim().toLowerCase(); if (!n) return '';
+  if (ALIAS[n]) return ALIAS[n]; if (proj(name)) return name;
+  const p = projects().find((x) => String(x.Nome || '').toLowerCase() === n) || projects().find((x) => n.includes(String(x.Nome || '').toLowerCase()) && x.Nome);
+  return p ? p.ID : '';
+}
+const dayN = (s) => { const m = String(s || '').match(/(\d{4})-(\d{2})-(\d{2})/); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000 : null; };
+const ago = (s) => { const d = dayN(s); return d === null ? null : Math.round(dayN(today()) - d); };
+const hoursSince = (s) => { const m = String(s || '').match(/(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})/); if (!m) return null; return (Date.parse(stamp().replace(' ', 'T') + ':00Z') - Date.parse(m[1] + 'T' + m[2] + ':' + m[3] + ':00Z')) / 3600000; };
+
+/* ---------- what Giacomo has to do ---------- */
+const num = (v) => { const s = String(v ?? '').trim().replace(',', '.'); return s === '' || isNaN(Number(s)) ? null : Number(s); };
+const ordOf = (r) => { const n = num(r.Ordine); return n === null ? 99999 : n; };
+const byOrd = (a, b) => ordOf(a) - ordOf(b);
+const OFF = ['Fatto', 'Tolta', 'Risposto', 'Da approvare'];
+const live = (r) => !!r.Cosa_fare && !OFF.includes(r.Stato);
+const perTe = () => T('PER_TE').filter(live).sort(byOrd);
+const answered = () => T('PER_TE').filter((r) => r.Cosa_fare && r.Stato === 'Risposto').sort(byOrd);
+const toApprove = () => T('PER_TE').filter((r) => r.Cosa_fare && r.Stato === 'Da approvare').sort(byOrd);
+const isNow = (r) => r.Stato === 'Da fare' || r.Stato === 'Da decidere';
+const opts = (r) => String(r.Opzioni || '').split('\n').map((x) => x.trim()).filter(Boolean);
+const isChoice = (r) => r.Stato === 'Da decidere' || opts(r).length > 0;
+const statoW = (r) => ({ 'Da decidere': 'aspetta una tua scelta', 'Più avanti': 'più avanti', Risposto: 'hai risposto', 'Da approvare': 'da approvare', Fatto: 'fatta' }[r.Stato] || 'da fare');
+const whereOf = (r) => { const p = pidOf(r.Progetto); if (p) return 'P:' + p; const n = String(r.Progetto || '').toLowerCase(); return n.includes('vita') ? 'VITA_PRIVATA' : n.includes('lavoro') ? 'LAVORO' : 'ALTRO'; };
+const whereW = (w) => (w.startsWith('P:') ? (proj(w.slice(2)) || {}).Nome || w.slice(2) : w === 'VITA_PRIVATA' ? 'Vita privata' : w === 'LAVORO' ? 'Lavoro' : 'Altro');
+const whereColor = (r) => { const w = whereOf(r); return w.startsWith('P:') ? pcolor(w.slice(2)) : w === 'VITA_PRIVATA' ? AREA.VITA_PRIVATA[1] : w === 'LAVORO' ? AREA.LAVORO[1] : '#8E8E96'; };
+const waitDays = (r) => (r.Stato === 'Risposto' && !r.Presa_in_carico ? ago(r.Risposta_il) : null);
+const lateAnswers = () => answered().filter((r) => (waitDays(r) ?? 0) > 3);
+function aligned(pid) {
+  const rows = T('PER_TE').filter((r) => r.Cosa_fare && r.Stato !== 'Fatto' && r.Stato !== 'Tolta' && pidOf(r.Progetto) === pid);
+  if (!rows.length) return { none: true };
+  const todo = rows.filter((r) => !r.Allineato_il).length;
+  return todo ? { todo } : { date: rows.map((r) => r.Allineato_il).sort()[0] };
+}
+function alignW(pid) { const a = aligned(pid); return a.none ? '' : a.todo ? (a.todo === 1 ? 'una tua riga da confermare' : a.todo + ' tue righe da confermare') : 'le tue righe allineate ' + giorno(a.date); }
+function lastStep(pid) { const s = String((T('PUNTO').find((r) => r.Progetto === pid) || {}).Ultimo_passo || '').trim(); if (!s) return null; const m = s.match(/^(\d{4}-\d{2}-\d{2})[,\s·:-]*(.*)$/); return m ? { d: m[1], t: m[2] } : { d: '', t: s }; }
+function stepW(pid) { const l = lastStep(pid); return l ? 'Ultimo passo avanti' + (l.d ? ' ' + giorno(l.d) : '') + (l.t ? ': ' + l.t : '') : ''; }
+function links(s) { return String(s || '').split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const i = l.search(/https:\/\//); if (i < 0) return null; return { t: l.slice(0, i).replace(/[:\s·-]+$/, '') || 'Apri', u: l.slice(i).split(/\s/)[0] }; }).filter((x) => x && safeUrl(x.u)); }
+function steps(s) { return String(s || '').split('\n').map((l) => l.replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean); }
+function thing(r, n) {
+  const sub = [r.Progetto, statoW(r), r.Allineato_il || r.Stato === 'Fatto' ? '' : 'da confermare'].filter(Boolean).join(' · ');
+  return '<button type="button" class="thing" data-open="pt:' + esc(r.ID) + '">' + (n ? '<span class="n1">' + n + '</span>' : '<span class="dot" style="background:' + whereColor(r) + '"></span>') + '<span class="it"><b>' + esc(r.Cosa_fare) + '</b><span>' + esc(sub) + '</span></span><span class="go" aria-hidden="true">›</span></button>';
+}
+function answerBox(r) {
+  const o = opts(r); const dis = S.busy ? ' disabled' : '';
+  return '<h4>La tua risposta</h4>' + (o.length ? '<div class="opts">' + o.map((x, i) => '<button type="button" data-act="ans-opt" data-id="' + esc(r.ID) + '" data-i="' + i + '"' + dis + '>' + esc(x) + '</button>').join('') + '</div>' : '')
+    + '<form class="ans" data-form="ans" data-id="' + esc(r.ID) + '"><label class="field">' + (o.length ? 'Oppure scrivi tu' : 'Scrivi qui la tua risposta') + '<textarea name="a" id="ans-' + esc(r.ID) + '" rows="3"></textarea></label><div class="seg"><button class="btn p"' + dis + '>Invia la risposta</button></div></form>';
+}
+function detail(r, inline) {
+  const st = steps(r.Passi); const ls = links(r.Link); const choice = live(r) && isChoice(r); const w = waitDays(r); const dis = S.busy ? ' disabled' : '';
+  return (r.Perche ? '<p style="margin:0;color:var(--ink2)"><b>Perché conta.</b> ' + esc(r.Perche) + '</p>' : '')
+    + (st.length ? '<h4>Come fare</h4><ol>' + st.map((s) => '<li>' + esc(s) + '</li>').join('') + '</ol>' : '')
+    + (ls.length ? '<h4>Cosa aprire</h4><div class="links">' + ls.map((l) => '<a class="btn" href="' + esc(l.u) + '" target="_blank" rel="noopener">' + esc(l.t) + ' ↗</a>').join('') + '</div>' : '')
+    + (r.Note ? '<div class="note i">' + esc(r.Note) + '</div>' : '')
+    + (!r.Allineato_il && r.Stato !== 'Fatto' ? '<p class="sub" style="margin:0"><span class="chip wait">Da confermare</span> Chi guida il progetto non ha ancora ricontrollato questa riga: potrebbe essere cambiata.</p>' : '')
+    + (r.Stato === 'Risposto' ? '<div class="note i"><b>Hai risposto' + (r.Risposta_il ? ' ' + esc(giorno(r.Risposta_il)) : '') + ':</b> ' + esc(r.Risposta) + '<br>' + (w > 3 ? 'Aspetta da ' + w + ' giorni che chi guida il progetto la prenda in carico.' : 'Chi guida il progetto la legge alla prossima sessione.') + '</div>' : '')
+    + (r.Stato === 'Da approvare' ? '<div class="seg"><button type="button" class="btn p" data-act="approve" data-id="' + esc(r.ID) + '"' + dis + '>Approva</button><button type="button" class="btn" data-act="discard" data-id="' + esc(r.ID) + '"' + dis + '>Scarta</button></div>' : '')
+    + (choice ? answerBox(r) : '')
+    + (live(r) && !choice ? '<details><summary class="sub" style="cursor:pointer;min-height:36px;display:flex;align-items:center">Devi rispondere qualcosa? Scrivilo qui</summary>' + answerBox(r) + '</details>' : '')
+    + '<div class="seg">' + (live(r) && !choice ? '<button type="button" class="btn p" data-act="done-pt" data-id="' + esc(r.ID) + '"' + dis + '>Fatto</button>' : '') + (inline ? '' : '<button type="button" class="btn" data-act="close">Chiudi</button>') + '</div>'
+    + (r.Codice ? '<p class="code">Riferimento per gli assistenti: ' + esc(r.Codice) + '</p>' : '');
+}
+
+/* ---------- project files (only for the assistants' work, on request) ---------- */
+function cls(st) {
+  const s = String(st || '').toUpperCase();
+  if (/COMPLETAT|SUPERAT|ANNULLAT|CHIUS|FATTO/.test(s)) return 'chiuso';
+  if (/BLOCCAT/.test(s)) return 'bloccate'; if (/REVISION|CONSEGNAT/.test(s)) return 'in_revisione';
+  if (/IN CORSO/.test(s)) return 'in_corso'; if (/DA AVVIARE/.test(s)) return 'da_avviare';
+  if (/PIANIFICAT/.test(s)) return 'pianificate'; if (/BACKLOG/.test(s)) return 'backlog'; return 'altro';
+}
+function parseTasks(raw) {
+  const out = []; let header = null; let open = null;
+  for (const line of String(raw).split('\n')) {
+    const ln = line.trim(); const u = unesc(ln);
+    if (/^#{1,6}\s/.test(u)) { const t = u.toLowerCase(); if (t.includes('attivit') && t.includes('aperte')) open = true; else if (t.includes('chiuse') || t.includes('superate')) open = false; header = null; continue; }
+    if (!ln.startsWith('|')) continue;
+    const cells = ln.replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => clean(c));
+    if (cells[0] === 'ID') { header = cells; continue; }
+    if (!header || cells.every((c) => /^:?-+:?$/.test(c) || c === '')) continue;
+    if (cells.length < header.length - 2) continue;
+    const o = {}; header.forEach((h, i) => { o[h] = cells[i] || ''; });
+    const c = cls(o.Stato); if (open === false || c === 'chiuso') continue;
+    out.push({ id: o.ID, t: o.Titolo || o.Task || '', c, resp: o.Responsabile || '' });
+  }
+  return out;
+}
+async function findFile(folder, title) {
+  const p = await call('Google Drive', 'search_files', { query: "title = '" + title + "' and '" + folder + "' in ancestors and trashed = false", excludeContentSnippets: true, pageSize: 10 }, { cache: { staleTime: 600000, gcTime: 86400000 } });
+  const fs = ((p && p.files) || []).filter((f) => !/ARCHIVIO/i.test(f.title || ''));
+  return fs.find((f) => f.parentId === folder) || fs[0] || null;
+}
+async function loadProject(id, fresh) {
+  const p = proj(id); if (!p || !p.Cartella_ID) return;
+  const m = S.md[id] = S.md[id] || {}; if (m.loading) return; m.loading = true; m.err = null; render();
+  try {
+    const f = await findFile(p.Cartella_ID, 'TASKS.md');
+    if (f) { const r = await call('Google Drive', 'read_file_content', { fileId: f.id }, { cache: fresh ? { refresh: true, staleTime: 600000, gcTime: 86400000 } : { staleTime: 600000, gcTime: 86400000 } }); m.tasks = parseTasks((r && r.fileContent) || ''); }
+    else m.err = 'Non trovo la lista delle attività del progetto.';
+  } catch (e) { m.err = errText(e); }
+  m.loading = false; render();
+}
+function aiList(ids) {
+  const out = []; ids.forEach((id) => { const m = S.md[id]; if (m && m.tasks) m.tasks.filter((t) => !/giacomo/i.test(t.resp)).forEach((t) => out.push({ ...t, p: id })); });
+  return out;
+}
+function aiRows(list) {
+  return list.slice(0, S.ui.aiMore).map((t) => '<div class="thing" style="cursor:default"><span class="dot" style="background:' + pcolor(t.p) + '"></span><span class="it"><b style="font-weight:500">' + esc(t.t) + '</b><span>' + esc([(proj(t.p) || {}).Nome, STW[t.c]].filter(Boolean).join(' · ')) + '</span><span class="code">' + esc(t.id) + '</span></span></div>').join('')
+    + (list.length > S.ui.aiMore ? '<button type="button" class="btn" data-act="ai-more">Mostra altre</button>' : '');
+}
+
+/* ---------- writes ---------- */
+async function afterWrite(tab) { try { await S.mcp.invalidate('Google Sheets', 'get_values'); } catch (e) { /* nothing cached */ } try { S.tab[tab] = await readTab(tab, true); } catch (e) { S.err[tab] = e; } render(); }
+async function rowOf(tab, id) { const rows = await readTab(tab, true); S.tab[tab] = rows; const r = rows.find((x) => x.ID === id); return r ? r._row : 0; }
+function toast(msg, bad, undoLabel) {
+  const n = document.getElementById('toast'); n.className = 'note ' + (bad ? 'e' : 'i'); n.hidden = false;
+  n.innerHTML = '<div class="toastrow"><span></span>' + (undoLabel ? '<button type="button" data-act="undo">' + esc(undoLabel) + '</button>' : '') + '</div>';
+  n.querySelector('span').textContent = msg;
+  clearTimeout(toast.t); toast.t = setTimeout(() => { n.hidden = true; if (undoLabel) S.undo = null; }, undoLabel ? 9000 : 6000);
+}
+async function guard(fn) { if (S.busy) return; S.busy = true; render(); try { await fn(); } catch (e) { toast(errText(e) + ' Controlla nel foglio prima di riprovare: la scrittura potrebbe essere avvenuta.', true); } S.busy = false; render(); }
+const txt = (s) => "'" + String(s ?? '');
+const gone = { message: 'Non la trovo più: forse è stata cambiata altrove.' };
+async function rowNow(id) { const rows = await readTab('PER_TE', true); S.tab.PER_TE = rows; const r = rows.find((x) => x.ID === id); if (!r) throw gone; return r; }
+async function writeRow(r, patch) {
+  const ks = Object.keys(patch).sort(); const a = ks[0].charCodeAt(0); const b = ks[ks.length - 1].charCodeAt(0); const vals = [];
+  for (let c = a; c <= b; c++) { const k = String.fromCharCode(c); vals.push(k in patch ? patch[k] : null); }
+  await call('Google Sheets', 'update_values', { spreadsheetId: SHEET, range: 'PER_TE!' + ks[0] + r._row + ':' + ks[ks.length - 1] + r._row, values: [vals] }, { cache: false });
+}
+const keepOf = (r, cols) => { const m = { H: 'Stato', J: 'Aggiornato_il', K: 'Aggiornato_da', N: 'Risposta', O: 'Risposta_il' }; const o = {}; cols.forEach((c) => { o[c] = c === 'H' || c === 'K' ? (r[m[c]] || '') : txt(r[m[c]]); }); return o; };
+async function doneThing(id) {
+  await guard(async () => { const r = await rowNow(id); if (!live(r)) throw gone; const prev = keepOf(r, ['H', 'J', 'K']);
+    await writeRow(r, { H: 'Fatto', J: txt(today()), K: 'GIACOMO' });
+    closeDlg(); S.undo = { id, patch: prev }; toast('Fatto. Una in meno: avanti con la prossima.', false, 'Annulla'); await afterWrite('PER_TE'); });
+}
+async function answerThing(id, text) {
+  const a = String(text || '').trim(); if (!a) return;
+  await guard(async () => { const r = await rowNow(id); if (!live(r)) throw { message: 'Questa cosa non aspetta più una risposta: forse è cambiata altrove.' };
+    const prev = keepOf(r, ['H', 'J', 'K', 'N', 'O']);
+    await writeRow(r, { H: 'Risposto', J: txt(today()), K: 'GIACOMO', N: txt(a), O: txt(today()) });
+    closeDlg(); S.undo = { id, patch: prev }; toast('Risposta salvata. Chi guida il progetto la legge alla prossima sessione.', false, 'Annulla'); await afterWrite('PER_TE'); });
+}
+async function approveThing(id, ok) {
+  await guard(async () => { const r = await rowNow(id); if (r.Stato !== 'Da approvare') throw gone; const prev = keepOf(r, ['H', 'J', 'K']);
+    await writeRow(r, { H: ok ? 'Da fare' : 'Tolta', J: txt(today()), K: 'GIACOMO' });
+    closeDlg(); S.undo = { id, patch: prev }; toast(ok ? 'Approvata: ora è tra le tue cose.' : 'Scartata.', false, 'Annulla'); await afterWrite('PER_TE'); });
+}
+async function undoLast() {
+  const u = S.undo; if (!u) return; S.undo = null; document.getElementById('toast').hidden = true;
+  await guard(async () => { const r = await rowNow(u.id); await writeRow(r, u.patch); toast('Annullato: è tornata com’era.'); await afterWrite('PER_TE'); });
+}
+async function moveThing(id, how) {
+  await guard(async () => {
+    const rows = await readTab('PER_TE', true); S.tab.PER_TE = rows;
+    const me = rows.find((r) => r.ID === id); if (!me || !live(me)) throw gone;
+    const now = rows.filter(live).filter(isNow).sort(byOrd); const later = rows.filter(live).filter((r) => !isNow(r)).sort(byOrd);
+    let toNow = false;
+    if (how === 'now') { later.splice(later.indexOf(me), 1); now.push(me); toNow = true; }
+    else { const g = isNow(me) ? now : later; const i = g.indexOf(me); const j = how === 'top' ? 0 : how === 'up' ? i - 1 : i + 1; if (j < 0 || j >= g.length || j === i) return; g.splice(i, 1); g.splice(j, 0, me); }
+    const order = [...now, ...later]; const last = Math.max(...rows.map((r) => r._row)); const vals = [];
+    for (let n = 2; n <= last; n++) { const k = order.findIndex((r) => r._row === n); vals.push([k < 0 ? null : (k + 1) * 10]); }
+    await call('Google Sheets', 'update_values', { spreadsheetId: SHEET, range: 'PER_TE!I2:I' + last, values: vals }, { cache: false });
+    if (toNow) await writeRow(me, { H: 'Da fare', J: txt(today()), K: 'GIACOMO' });
+    await afterWrite('PER_TE');
+  });
+}
+async function renameFile(id, folder, title) {
+  await guard(async () => { await call('Google Drive', 'update_file', { fileId: id, title }, { cache: false }); S.ren = null; if (S.fname[id]) S.fname[id] = title; toast('Nome cambiato.'); });
+  loadFiles(folder, true);
+}
+async function trashFile(id, folder) {
+  await guard(async () => { await call('Google Drive', 'trash_file', { fileId: id }, { cache: false }); S.delF = null; toast('Spostato nel cestino di Drive: da lì si può recuperare.'); });
+  loadFiles(folder, true);
+}
+function catOf(r) {
+  if (r.Area === 'VITA_PRIVATA') return 'VITA_PRIVATA'; if (r.Area === 'LAVORO') return 'LAVORO';
+  const p = pidOf(r.Progetto_collegato); return p ? 'P:' + p : 'SPARSA';
+}
+function catLabel(c) { if (c === 'VITA_PRIVATA') return 'Vita privata'; if (c === 'LAVORO') return 'Lavoro'; if (c.startsWith('P:')) return (proj(c.slice(2)) || {}).Nome || c.slice(2); return 'Sparsa'; }
+const cats = () => ['SPARSA', ...active().map((p) => 'P:' + p.ID), 'VITA_PRIVATA', 'LAVORO'];
+async function saveIdea(id, t, nota, c, s) {
+  const area = c === 'VITA_PRIVATA' ? 'VITA_PRIVATA' : c === 'LAVORO' ? 'LAVORO' : c.startsWith('P:') ? 'PROGETTI' : '';
+  const prog = c.startsWith('P:') ? ((proj(c.slice(2)) || {}).Nome || '') : '';
+  await guard(async () => { const n = await rowOf('IDEE', id); if (!n) throw { message: 'Idea non trovata.' };
+    await call('Google Sheets', 'update_values', { spreadsheetId: SHEET, range: 'IDEE!B' + n + ':L' + n, values: [[t, nota, s, area, prog, null, null, null, null, "'" + stamp(), 'GIACOMO']] }, { cache: false });
+    closeDlg(); toast('Idea salvata.'); await afterWrite('IDEE'); });
+}
+async function moveIdea(id, stato, msg) {
+  await guard(async () => { const n = await rowOf('IDEE', id); if (!n) throw { message: 'Idea non trovata.' };
+    await call('Google Sheets', 'update_values', { spreadsheetId: SHEET, range: 'IDEE!D' + n + ':L' + n, values: [[stato, null, null, null, null, null, null, "'" + stamp(), 'GIACOMO']] }, { cache: false });
+    if (msg) { closeDlg(); toast(msg); } await afterWrite('IDEE'); });
+}
+async function loadFiles(id, fresh) {
+  S.files[id] = { loading: true };
+  try {
+    const p = await call('Google Drive', 'search_files', { query: "'" + id + "' in parents and trashed = false", excludeContentSnippets: true, pageSize: 100, orderBy: 'modifiedTime desc' }, fresh ? { cache: { refresh: true, staleTime: 60000, gcTime: 86400000 } } : undefined);
+    const list = (p && p.files) || []; list.forEach((f) => { if (/folder/.test(f.mimeType)) { S.fname[f.id] = f.title; S.fparent[f.id] = id; } });
+    S.files[id] = { list };
+  } catch (e) { S.files[id] = { err: errText(e) }; }
+  render();
+}
+async function newItem(folder, kind, title) {
+  const mime = kind === 'sheet' ? 'application/vnd.google-apps.spreadsheet' : kind === 'folder' ? 'application/vnd.google-apps.folder' : 'application/vnd.google-apps.document';
+  await guard(async () => {
+    const p = await call('Google Drive', 'create_file', { title, parentId: folder, contentMimeType: mime }, { cache: false });
+    S.newKind = null; S.adding = false; toast(kind === 'folder' ? 'Sezione creata.' : 'Creata. Si apre in Google: lì scrivi e modifichi come vuoi.');
+    if (p && safeUrl(p.viewUrl) && kind !== 'folder') S.lastDoc = { url: p.viewUrl, title };
+  });
+  loadFiles(folder, true);
+}
+async function upload(folder, files) {
+  for (const file of Array.from(files || [])) {
+    if (file.size > 5 * 1024 * 1024) { toast('«' + file.name + '» è troppo grande da qui (massimo 5 MB): caricalo direttamente in Drive.', true); continue; }
+    const b64 = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1] || ''); fr.onerror = rej; fr.readAsDataURL(file); });
+    const conv = /wordprocessingml|msword|text\/plain|text\/markdown|opendocument\.text|spreadsheetml|text\/csv/.test(file.type || '');
+    await guard(async () => { await call('Google Drive', 'create_file', { title: file.name, parentId: folder, base64Content: b64, contentMimeType: file.type || 'application/octet-stream', disableConversionToGoogleType: !conv }, { cache: false }); toast('Caricato «' + file.name + '».'); });
+  }
+  loadFiles(folder, true);
+}
+
+/* ---------- dialog ---------- */
+const dlg = () => document.getElementById('dlg');
+function openDlg(key) { S.dlg = key; S.del = false; drawDlg(); const d = dlg(); if (!d.open) { if (d.showModal) d.showModal(); else d.setAttribute('open', ''); } }
+function closeDlg() { S.dlg = null; const d = dlg(); if (d.open) { if (d.close) d.close(); else d.removeAttribute('open'); } }
+function drawDlg() {
+  if (!S.dlg) return; const i = S.dlg.indexOf(':'); const k = S.dlg.slice(0, i); const id = S.dlg.slice(i + 1);
+  const b = document.getElementById('dlg-body'); const ae = document.activeElement && b.contains(document.activeElement) ? document.activeElement : null;
+  const fi = b.querySelector('#f-idea');
+  if (k === 'idea' && fi && fi.dataset.id === id) { b.querySelectorAll('button').forEach((x) => { x.disabled = S.busy; }); const del = b.querySelector('[data-act=del-idea]'); if (del) del.textContent = S.del ? 'Sicuro? Tocca ancora' : 'Elimina'; return; }
+  const typed = [...b.querySelectorAll('textarea')].map((t) => [t.id, t.value, t.closest('details') ? t.closest('details').open : null]);
+  b.innerHTML = k === 'pt' ? dlgThing(id) : k === 'idea' ? dlgIdea(id) : '';
+  typed.forEach(([tid, val, open]) => { const t = tid && document.getElementById(tid); if (t && b.contains(t)) { t.value = val; if (open && t.closest('details')) t.closest('details').open = true; } });
+  if (ae && ae.id) { const n = document.getElementById(ae.id); if (n && b.contains(n)) n.focus(); }
+}
+const xBtn = '<button type="button" class="btn" data-act="close" aria-label="Chiudi">✕</button>';
+function dlgThing(id) {
+  const r = T('PER_TE').find((x) => x.ID === id); if (!r) return '<p>Non la trovo più.</p>' + xBtn;
+  const mv = !live(r) ? '' : '<div class="seg" style="border-top:1px solid var(--line2);padding-top:10px"><span class="sub" style="margin-right:4px">Importanza:</span>' + (isNow(r) ? '<button type="button" class="btn" data-act="mv" data-how="top" data-id="' + esc(r.ID) + '">In cima</button><button type="button" class="btn" data-act="mv" data-how="up" data-id="' + esc(r.ID) + '">Più su</button><button type="button" class="btn" data-act="mv" data-how="down" data-id="' + esc(r.ID) + '">Più giù</button>' : '<button type="button" class="btn" data-act="mv" data-how="now" data-id="' + esc(r.ID) + '">Portala ad adesso</button>') + '</div>';
+  return '<div class="ch" style="align-items:center"><span class="chip"><span class="dot" style="background:' + whereColor(r) + '"></span>' + esc(r.Progetto + ' · ' + statoW(r)) + '</span>' + xBtn + '</div><h2 class="t" id="dlg-t">' + esc(r.Cosa_fare) + '</h2>' + detail(r, false) + mv;
+}
+function dlgIdea(id) {
+  const r = T('IDEE').find((x) => x.ID === id); if (!r) return '<p>Idea non trovata.</p>' + xBtn; const c = catOf(r);
+  return '<form id="f-idea" data-id="' + esc(id) + '" style="display:flex;flex-direction:column;gap:12px"><div class="ch" style="align-items:center"><h2 id="dlg-t">Idea</h2>' + xBtn + '</div>'
+    + '<label class="field">Titolo<input name="t" value="' + esc(r.Titolo) + '" required></label>'
+    + '<label class="field">Descrizione<textarea name="n" rows="6">' + esc(r.Nota) + '</textarea></label>'
+    + '<div class="row" style="gap:12px"><label class="field">Dove va<select name="c">' + cats().map((k) => '<option value="' + esc(k) + '"' + (k === c ? ' selected' : '') + '>' + esc(catLabel(k)) + '</option>').join('') + '</select></label>'
+    + '<label class="field">Colonna<select name="s">' + COLS.map(([k, l]) => '<option value="' + k + '"' + ((r.Stato || 'IN_ARRIVO') === k ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label></div>'
+    + '<div class="seg"><button class="btn p" ' + (S.busy ? 'disabled' : '') + '>Salva</button><button type="button" class="btn" data-act="close">Chiudi</button><button type="button" class="btn x" data-act="del-idea" data-id="' + esc(id) + '" ' + (S.busy ? 'disabled' : '') + ' style="margin-left:auto">' + (S.del ? 'Sicuro? Tocca ancora' : 'Elimina') + '</button></div>'
+    + '<p class="code">' + esc(['Scritta ' + (giorno(r.Creato_il) || ''), r.Creato_da ? 'da ' + r.Creato_da.toLowerCase() : ''].join(' ')) + '</p></form>';
+}
+
+/* ---------- views ---------- */
+const chips = (key, opts) => '<div class="seg" role="group" aria-label="Filtro">' + opts.map(([v, l]) => '<button type="button" data-ui="' + key + '" data-val="' + esc(v) + '" aria-pressed="' + (S.ui[key] === v) + '">' + esc(l) + '</button>').join('') + '</div>';
+const errNote = (tab) => (S.err[tab] ? '<div class="note e">' + esc(errText(S.err[tab])) + '</div>' : '');
+function intro(n) {
+  if (!n) return 'Giacomo, oggi niente aspetta te. Gli assistenti vanno avanti da soli: respira, e se ti va guarda le cose per più avanti.';
+  return 'Giacomo, ecco il punto. ' + (n > 3 ? 'Ci sono ' + n + ' cose che aspettano te, ma oggi ne contano tre. ' : n === 1 ? 'Oggi conta una cosa sola. ' : 'Oggi contano ' + n + ' cose. ') + (n > 1 ? 'Parti dalla prima, chiudila, poi passa alla seconda. Una alla volta.' : 'Falla con calma e falla bene.');
+}
+function outro(rest, later) {
+  const a = []; if (rest > 0) a.push('Dopo queste ne restano ' + rest + ', in ordine, qui sotto e in «Le tue cose».'); if (later > 0) a.push((later === 1 ? 'Una cosa è' : later + ' cose sono') + ' per più avanti: adesso non pensarci.');
+  return a.join(' ') || 'Fatto questo, il resto della giornata è tuo.';
+}
+const setting = (k) => String((T('IMPOSTAZIONI').find((x) => x.Chiave === k) || {}).Valore || '').trim();
+const lastRun = () => { const rows = T('REGISTRO_AUTOMAZIONI').filter((r) => r.Giro === 'MATTINA' && (r.Esito === 'OK' || r.Esito === 'ACCESO')); return rows.length ? rows[rows.length - 1] : null; };
+function sentinel(onlyAnswers) {
+  const out = []; const on = setting('GIRI_ATTIVI');
+  if (!onlyAnswers && on && on !== 'NO' && !S.err.REGISTRO_AUTOMAZIONI) { const lr = lastRun(); const q = lr ? lr.Quando : ''; const h = hoursSince(q); if (h === null || h > 26) out.push('<div class="note e alert"><b>Giacomo, il giro del mattino non lavora da più di un giorno.</b><span>' + (!q ? 'Non ha ancora mai lavorato.' : lr.Esito === 'ACCESO' ? 'È acceso da ' + esc(giorno(q)) + ', ma non ha ancora lavorato.' : 'L’ultima volta ha lavorato ' + esc(giorno(q)) + '.') + ' Scrivimelo in chat: controllo io.</span></div>'); }
+  const late = lateAnswers(); if (late.length) { const ps = [...new Set(late.map((r) => r.Progetto))]; out.push('<div class="note w alert"><b>' + (late.length === 1 ? 'Una tua risposta aspetta' : late.length + ' tue risposte aspettano') + ' da più di tre giorni.</b><span>Nessuno l’ha ancora presa in carico: ' + esc(ps.join(', ')) + '. Le trovi in «Le tue cose», sotto «Hai risposto».</span></div>'); }
+  return out.join('');
+}
+function vOggi() {
+  const d = new Intl.DateTimeFormat('it-IT', { ...tz, weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
+  const h = Number(hm().slice(0, 2)); const hello = h < 5 ? 'Ciao' : h < 13 ? 'Buongiorno' : h < 18 ? 'Buon pomeriggio' : 'Buonasera';
+  const all = perTe(); const now = all.filter(isNow); const later = all.filter((r) => !isNow(r));
+  const top = now.slice(0, 3); const next = now.slice(3, MAX_NOW); const ans = answered();
+  const brief = T('OGGI').filter((r) => r.Data === today() && r.Testo).pop();
+  let punto;
+  if (S.err.PER_TE) punto = errNote('PER_TE');
+  else punto = (brief ? '<p class="punto" style="white-space:pre-line">' + esc(brief.Testo) + '</p><p class="sub" style="margin:0;font-size:13px">Scritto dal giro del mattino' + (brief.Scritto_il ? ' alle ' + esc(String(brief.Scritto_il).slice(-5)) : '') + '.</p>' : '<p class="punto">' + esc(intro(now.length)) + '</p>')
+    + (top.length ? '<div class="list">' + top.map((r, i) => thing(r, i + 1)).join('') + '</div>' : '') + (brief ? '' : '<p class="sub" style="margin:0">' + esc(outro(now.length - top.length, later.length)) + '</p>');
+  const ideas = T('IDEE').filter((r) => r.Titolo && (r.Stato || 'IN_ARRIVO') === 'IN_ARRIVO').slice(-3).reverse();
+  return '<header class="ch" style="flex-wrap:wrap;align-items:flex-end"><div><div class="sub" style="text-transform:capitalize">' + esc(d) + '</div><h1>' + hello + ', Giacomo.</h1></div></header>'
+    + sentinel(false) + '<section class="card"><h2>Il punto di oggi</h2>' + punto + '</section>'
+    + '<div class="row">' + (next.length ? '<section class="card w2"><div class="ch"><h2>Dopo queste</h2><a href="#cose">Tutte le tue cose</a></div><div class="list">' + next.map((r) => thing(r)).join('') + '</div></section>' : '')
+    + (ans.length ? '<section class="card"><div class="ch"><h2>Hai risposto · ' + ans.length + '</h2><a href="#cose">Vedi</a></div><p class="sub" style="margin:0">Chi guida i progetti legge le tue risposte alla prossima sessione.</p></section>' : '') + '</div>'
+    + (ideas.length ? '<section class="card"><div class="ch"><h2>Idee nuove</h2><a href="#idee">Tutte</a></div><div class="list">' + ideas.map((r) => '<button type="button" class="thing" data-open="idea:' + esc(r.ID) + '"><span class="it"><b>' + esc(r.Titolo) + '</b><span>' + esc(catLabel(catOf(r))) + '</span></span><span class="go" aria-hidden="true">›</span></button>').join('') + '</div></section>' : '');
+}
+function vCose() {
+  const u = S.ui; const all = perTe(); const ans = answered(); const appr = toApprove();
+  const ws = [...new Set(all.concat(ans, appr).map(whereOf))]; if (u.f !== 'TUTTO' && !ws.includes(u.f)) u.f = 'TUTTO';
+  const fl = (r) => u.f === 'TUTTO' || whereOf(r) === u.f;
+  const nowAll = all.filter(isNow).filter(fl); const now = nowAll.slice(0, MAX_NOW); const queue = nowAll.slice(MAX_NOW);
+  const later = all.filter((r) => !isNow(r)).filter(fl); const a2 = ans.filter(fl); const p2 = appr.filter(fl);
+  const ids = u.f === 'TUTTO' ? active().map((p) => p.ID) : u.f.startsWith('P:') ? [u.f.slice(2)] : [];
+  if (u.ai) ids.forEach((id) => { if (!S.md[id]) setTimeout(() => loadProject(id), 0); });
+  const ai = u.ai ? aiList(ids) : []; const aiLoading = u.ai && ids.some((id) => !S.md[id] || S.md[id].loading);
+  const dis = S.busy ? ' disabled' : '';
+  const row = (r) => (u.ord ? '<div class="ordrow">' + thing(r) + '<span class="ordb"><button type="button" data-act="mv" data-how="up" data-id="' + esc(r.ID) + '" aria-label="Più su"' + dis + '>↑</button><button type="button" data-act="mv" data-how="down" data-id="' + esc(r.ID) + '" aria-label="Più giù"' + dis + '>↓</button></span></div>' : thing(r));
+  return '<header><h1>Le tue cose</h1><p class="sub" style="margin:4px 0 0">Solo quello che serve a te, in ordine di importanza. Tocca una riga per vedere come farla; con «Riordina» cambi l’ordine.</p></header>'
+    + chips('f', [['TUTTO', 'Tutto'], ...ws.map((w) => [w, whereW(w)])]) + errNote('PER_TE') + sentinel(true)
+    + (p2.length ? '<section class="card"><h2>Da approvare · ' + p2.length + '</h2><p class="sub" style="margin:0">Le ha proposte un assistente: approvale o scartale.</p><div class="list">' + p2.map((r) => thing(r)).join('') + '</div></section>' : '')
+    + '<section class="card"><div class="ch" style="align-items:center"><h2>Adesso · ' + now.length + '</h2>' + (nowAll.length > 1 ? '<button type="button" class="linkbtn" data-act="ord" style="font-size:13px">' + (u.ord ? 'Fine' : 'Riordina') + '</button>' : '') + '</div>' + (now.length ? '<div class="list">' + now.map(row).join('') + '</div>' : '<p class="empty">Niente qui. Bene così.</p>') + '</section>'
+    + (queue.length ? '<details class="card"' + (u.ord ? ' open' : '') + '><summary>In coda · ' + queue.length + '</summary><p class="sub" style="margin:0">Vengono dopo le sette di adesso: non pensarci finché non salgono.</p><div class="list">' + queue.map(row).join('') + '</div></details>' : '')
+    + (a2.length ? '<section class="card"><h2>Hai risposto · ' + a2.length + '</h2><p class="sub" style="margin:0">Restano qui finché chi guida il progetto non prende in carico la tua risposta.</p><div class="list">' + a2.map((r) => thing(r)).join('') + '</div></section>' : '')
+    + (later.length ? '<details class="card"><summary>Più avanti · ' + later.length + '</summary><div class="list">' + later.map((r) => thing(r)).join('') + '</div></details>' : '')
+    + (ids.length ? '<label class="tog"><input type="checkbox" data-ui-chk="ai"' + (u.ai ? ' checked' : '') + '> Mostra anche il lavoro degli assistenti, dove tu non servi</label>' : '')
+    + (u.ai && ids.length ? '<section class="card"><h2>Lavoro degli assistenti · ' + ai.length + '</h2>' + (aiLoading ? '<p class="empty"><span class="ld"></span> Leggo le liste dei progetti…</p>' : '') + ids.map((id) => (S.md[id] && S.md[id].err ? '<div class="note w">' + esc((proj(id) || {}).Nome + ': ' + S.md[id].err) + '</div>' : '')).join('') + aiRows(ai) + '</section>' : '');
+}
+function vProgetti() {
+  const cards = projects().map((p) => {
+    if (p.Stato !== 'ATTIVO') return '<section class="card" style="border-style:dashed"><h3>' + esc(p.Nome) + '</h3><span class="chip" style="align-self:flex-start">In pausa</span></section>';
+    const now = perTe().filter((r) => pidOf(r.Progetto) === p.ID).filter(isNow); const sw = stepW(p.ID); const aw = alignW(p.ID);
+    return '<section class="card"><div class="band" style="background:' + pcolor(p.ID) + '"></div><h3><a href="#p-' + esc(p.ID) + '" style="color:inherit">' + esc(p.Nome) + '</a></h3><p class="sub" style="margin:0">' + esc(p.Descrizione) + '</p>'
+      + '<div style="display:flex;align-items:baseline;gap:8px"><span class="big">' + now.length + '</span><span class="sub">' + (now.length === 1 ? 'cosa aspetta te adesso' : 'cose aspettano te adesso') + '</span></div>'
+      + (now.length ? '<div class="list">' + thing(now[0]) + '</div>' : '<p class="empty">Niente per te: gli assistenti vanno avanti.</p>')
+      + (sw || aw ? '<p class="sub" style="margin:0;font-size:13px">' + esc([sw, aw ? 'In Cortex: ' + aw : ''].filter(Boolean).join('. ')) + '</p>' : '')
+      + '<div style="display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13.5px;font-weight:600;margin-top:auto"><a href="#p-' + esc(p.ID) + '">Apri il progetto</a>' + (safeUrl(p.Cartella_URL) ? '<a href="' + esc(p.Cartella_URL) + '" target="_blank" rel="noopener">Cartella ↗</a>' : '') + '</div></section>';
+  }).join('');
+  return '<header><h1>Progetti</h1><p class="sub" style="margin:4px 0 0">In ogni progetto, cosa aspetta te.</p></header>' + errNote('PROGETTI') + '<div class="row">' + cards + '</div>';
+}
+function vProgetto(id) {
+  const p = proj(id); if (!p) return '<h1>Progetto non trovato</h1><p><a href="#progetti">Torna ai progetti</a></p>';
+  const mine = perTe().filter((r) => pidOf(r.Progetto) === id); const now = mine.filter(isNow); const later = mine.filter((r) => !isNow(r)); const ans = answered().filter((r) => pidOf(r.Progetto) === id);
+  const lk = T('LINK').filter((l) => l.Progetto === id && l.Attuale !== 'NO' && safeUrl(l.URL));
+  const msg = !now.length ? 'Giacomo, qui adesso non ti serve fare niente: gli assistenti vanno avanti da soli. Ti avviso io quando tocca a te.'
+    : now.length === 1 ? 'Giacomo, qui c’è una sola cosa che aspetta te. Falla, e il progetto riparte.'
+    : 'Giacomo, qui ci sono ' + now.length + ' cose che aspettano te. Parti da questa: è quella che sblocca di più. Poi le altre, in ordine.';
+  const m = S.md[id]; const ai = aiList([id]); const pt = T('PUNTO').find((r) => r.Progetto === id) || {};
+  const news = String(pt.Novita || '').split('\n').map((x) => x.trim()).filter(Boolean);
+  const tp = String(pt.Tappe || '').split('\n').map((l) => l.split('|').map((x) => x.trim())).filter((x) => x[0]);
+  const meta = [stepW(id), alignW(id) ? 'In Cortex: ' + alignW(id) : ''].filter(Boolean).join('. ');
+  return '<p class="crumbs" style="margin:0"><a href="#progetti">Progetti</a> › ' + esc(p.Nome) + '</p>'
+    + '<header style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;gap:12px;align-items:center"><span style="width:14px;height:40px;border-radius:6px;background:' + pcolor(id) + '"></span><h1>' + esc(p.Nome) + '</h1></div><p class="sub" style="margin:0;font-size:16px">' + esc(p.Descrizione) + '</p>'
+    + (meta ? '<p class="sub" style="margin:0;font-size:13.5px">' + esc(meta) + '</p>' : '')
+    + '<div class="seg">' + (safeUrl(p.Cartella_URL) ? '<a class="btn" href="' + esc(p.Cartella_URL) + '" target="_blank" rel="noopener">Cartella ↗</a>' : '') + '</div></header>'
+    + '<section class="card"><h2>Il punto</h2><p class="punto">' + esc(pt.Frase || msg) + '</p>'
+    + (now.length ? '<div class="inl"><p class="t">' + esc(now[0].Cosa_fare) + '</p>' + detail(now[0], true) + '</div>' : '')
+    + (now.length > 1 ? '<h2 style="margin-top:6px">Poi</h2><div class="list">' + now.slice(1).map((r, i) => thing(r, i + 2)).join('') + '</div>' : '') + '</section>'
+    + (ans.length ? '<section class="card"><h2>Hai risposto · ' + ans.length + '</h2><div class="list">' + ans.map((r) => thing(r)).join('') + '</div></section>' : '')
+    + (later.length ? '<details class="card"><summary>Più avanti · ' + later.length + '</summary><div class="list">' + later.map((r) => thing(r)).join('') + '</div></details>' : '')
+    + (tp.length || news.length ? '<div class="row">' + (tp.length ? '<section class="card"><h2>A che punto siamo</h2><div class="tappe">' + tp.map(([n, st, nt]) => '<div class="tp ' + esc(st || 'dopo') + '"><i></i><div><b>' + esc(n) + '</b><span>' + esc([st === 'fatto' ? 'Fatto' : st === 'adesso' ? 'Adesso' : 'Dopo', nt].filter(Boolean).join(' · ')) + '</span></div></div>').join('') + '</div></section>' : '') + (news.length ? '<section class="card"><h2>Cosa è successo</h2><ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px;color:var(--ink2)">' + news.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></section>' : '') + '</div>' : '')
+    + (lk.length ? '<section class="card"><h2>Link utili</h2><div class="list">' + lk.map((l) => '<a class="thing" href="' + esc(l.URL) + '" target="_blank" rel="noopener"><span class="it"><b>' + esc(l.Titolo) + ' ↗</b>' + (l.Note ? '<span>' + esc(l.Note) + '</span>' : '') + '</span></a>').join('') + '</div></section>' : '')
+    + '<details class="card" data-ai="' + esc(id) + '"' + (m ? ' open' : '') + '><summary>Cosa fanno gli assistenti' + (m && m.tasks ? ' · ' + ai.length : '') + '</summary>' + (!m ? '<p class="empty">Aprilo per leggere la lista.</p>' : m.loading ? '<p class="empty"><span class="ld"></span> Leggo la lista del progetto…</p>' : m.err ? '<div class="note w">' + esc(m.err) + '</div>' : aiRows(ai)) + '</details>';
+}
+function vIdee() {
+  const fi = S.ui.fi; const ideas = T('IDEE').filter((r) => r.Stato !== 'ELIMINATA' && r.Titolo && (fi === 'TUTTE' || catOf(r) === fi));
+  return '<header><h1>Idee</h1><p class="sub" style="margin:4px 0 0">Dimmi un’idea in chat: la scrivo per bene e la metto qui. Tocca un’idea per aprirla, cambiarla o spostarla.</p></header>'
+    + chips('fi', [['TUTTE', 'Tutte'], ...cats().map((k) => [k, k === 'SPARSA' ? 'Sparse' : catLabel(k)])]) + errNote('IDEE')
+    + '<div class="cols">' + COLS.map(([k, l, bg], ci) => { const its = ideas.filter((r) => (r.Stato || 'IN_ARRIVO') === k);
+      return '<section class="col" style="background:' + bg + '"><div class="ch"><h2 style="color:var(--ink)">' + l + '</h2><span class="sub">' + its.length + '</span></div>' + (its.length ? its.map((r) => '<article class="idea"><button type="button" class="ib" data-open="idea:' + esc(r.ID) + '"><b style="font-weight:600">' + esc(r.Titolo) + '</b>' + (r.Nota ? '<span class="sub clamp" style="font-size:13px">' + esc(r.Nota) + '</span>' : '') + '<span class="chip" style="align-self:flex-start">' + esc(catLabel(catOf(r))) + '</span></button><div class="mv">' + (ci > 0 ? '<button type="button" data-mv="' + esc(r.ID) + '" data-to="' + COLS[ci - 1][0] + '" aria-label="Sposta in ' + COLS[ci - 1][1] + '" ' + (S.busy ? 'disabled' : '') + '>←</button>' : '') + (ci < 3 ? '<button type="button" data-mv="' + esc(r.ID) + '" data-to="' + COLS[ci + 1][0] + '" aria-label="Sposta in ' + COLS[ci + 1][1] + '" ' + (S.busy ? 'disabled' : '') + '>→</button>' : '') + '</div></article>').join('') : '<p class="empty">Vuota.</p>') + '</section>'; }).join('') + '</div>';
+}
+function vSpazi() {
+  const card = (root, base, t, s) => { const f = S.files[root]; const n = f && f.list ? f.list.length : null;
+    return '<a class="card" href="#' + base + '" style="color:inherit;text-decoration:none"><h3>' + t + '</h3><p class="sub" style="margin:0">' + s + '</p><span class="sub" style="font-size:13px">' + (f && f.err ? 'Non riesco ad aprirla adesso' : n === null ? 'Apro…' : n === 0 ? 'Vuota: aggiungi la prima riga' : n === 1 ? 'Una riga' : n + ' righe') + '</span></a>'; };
+  return '<header><h1>Spazi</h1><p class="sub" style="margin:4px 0 0">Le tue pagine, tabelle e documenti, come in Notion. Le sezioni le crei tu.</p></header>'
+    + '<div class="row">' + card(VITA, 'vita', 'Vita privata', 'Le tue cose personali.') + card(LAVORO, 'lavoro', 'Lavoro', 'Le cose del tuo lavoro.') + '</div>';
+}
+function hits(q) {
+  const n = String(q || '').trim().toLowerCase(); if (n.length < 2) return null;
+  const has = (...xs) => xs.some((x) => String(x || '').toLowerCase().includes(n));
+  return {
+    cose: T('PER_TE').filter((r) => r.Cosa_fare && r.Stato !== 'Tolta' && has(r.Cosa_fare, r.Perche, r.Passi, r.Note, r.Risposta, r.Progetto)).sort(byOrd),
+    idee: T('IDEE').filter((r) => r.Titolo && r.Stato !== 'ELIMINATA' && has(r.Titolo, r.Nota)),
+    link: T('LINK').filter((r) => safeUrl(r.URL) && has(r.Titolo, r.Note)),
+    dec: T('DECISIONI').filter((r) => r.Decisione && has(r.Decisione, r.Progetto)),
+  };
+}
+function vTrova() {
+  const h = hits(S.ui.q); const tot = h ? h.cose.length + h.idee.length + h.link.length + h.dec.length : 0;
+  const sec = (t, list, row) => (list.length ? '<section class="card"><h2>' + t + ' · ' + list.length + '</h2><div class="list">' + list.slice(0, 30).map(row).join('') + '</div></section>' : '');
+  const idea = (r) => '<button type="button" class="thing" data-open="idea:' + esc(r.ID) + '"><span class="it"><b>' + esc(r.Titolo) + '</b><span>' + esc(catLabel(catOf(r))) + '</span></span><span class="go" aria-hidden="true">›</span></button>';
+  const link = (r) => '<a class="thing" href="' + esc(r.URL) + '" target="_blank" rel="noopener"><span class="it"><b>' + esc(r.Titolo) + ' ↗</b><span>' + esc([(proj(r.Progetto) || {}).Nome, r.Note].filter(Boolean).join(' · ')) + '</span></span></a>';
+  const dec = (r) => '<div class="hit"><b style="font-weight:600">' + esc(r.Decisione) + '</b><span class="sub" style="font-size:12.5px">' + esc([giorno(r.Data), r.Progetto].filter(Boolean).join(' · ')) + (safeUrl(r.Link) ? ' · <a href="' + esc(r.Link) + '" target="_blank" rel="noopener">Apri ↗</a>' : '') + '</span></div>';
+  return '<header><h1>Trova</h1><p class="sub" style="margin:4px 0 0">Cerca nelle tue cose, nelle idee, nei link e nelle decisioni.</p></header>'
+    + '<input id="find-q" class="findin" type="search" placeholder="Scrivi una parola…" autocomplete="off" aria-label="Cerca" value="' + esc(S.ui.q) + '">'
+    + (!h ? '<p class="empty">Scrivi almeno due lettere.</p>' : !tot ? '<p class="empty">Niente con questa parola.</p>'
+      : sec('Le tue cose', h.cose, (r) => thing(r)) + sec('Decisioni', h.dec, dec) + sec('Idee', h.idee, idea) + sec('Link', h.link, link));
+}
+const icon = (m) => (/folder/.test(m) ? '▸' : /document/.test(m) ? '¶' : /spreadsheet/.test(m) ? '▦' : /pdf/.test(m) ? 'P' : /image/.test(m) ? '◐' : '·');
+const kindW = (m) => (/folder/.test(m) ? 'sezione' : /document/.test(m) ? 'pagina' : /spreadsheet/.test(m) ? 'tabella' : 'documento');
+function vSpazio(root, fid) {
+  const base = root === VITA ? 'vita' : 'lavoro'; const id = fid || root; const f = S.files[id];
+  if (!f) setTimeout(() => { if (!S.files[id]) loadFiles(id); }, 0);
+  const trail = []; let x = id; let g = 0; while (x && g < 8) { trail.unshift(x); if (x === root) break; x = S.fparent[x]; g++; }
+  const crumbs = trail.map((c, i) => (i < trail.length - 1 ? '<a href="#' + base + (c === root ? '' : '/' + c) + '">' + esc(S.fname[c] || '…') + '</a>' : esc(S.fname[c] || '…'))).join(' › ');
+  const list = f && f.list ? f.list.slice().sort((a, b) => (/folder/.test(b.mimeType) ? 1 : 0) - (/folder/.test(a.mimeType) ? 1 : 0)) : null;
+  const row = (it) => {
+    const fold = /folder/.test(it.mimeType); const href = fold ? '#' + base + '/' + it.id : safeUrl(it.viewUrl);
+    if (S.ren === it.id) return '<form class="file" data-form="ren" data-id="' + esc(it.id) + '" data-folder="' + esc(id) + '"><span class="ico" aria-hidden="true">' + icon(it.mimeType) + '</span><input id="ren-title" class="rin" value="' + esc(it.title) + '" aria-label="Nuovo nome" required><button class="btn p"' + (S.busy ? ' disabled' : '') + '>Salva</button><button type="button" class="btn" data-act="cancel-ren">Annulla</button></form>';
+    return '<div class="file"><span class="ico" aria-hidden="true">' + icon(it.mimeType) + '</span><span class="it"><b>' + (href ? '<a href="' + esc(href) + '"' + (fold ? '' : ' target="_blank" rel="noopener"') + '>' + esc(it.title) + (fold ? '' : ' ↗') + '</a>' : esc(it.title)) + '</b><span>' + esc(kindW(it.mimeType) + (it.modifiedTime ? ' · cambiata ' + giorno(it.modifiedTime) : '')) + '</span></span>'
+      + '<span class="acts"><button type="button" class="mini" data-act="ren" data-id="' + esc(it.id) + '">Rinomina</button><button type="button" class="mini x" data-act="del-file" data-id="' + esc(it.id) + '" data-folder="' + esc(id) + '"' + (S.busy ? ' disabled' : '') + '>' + (S.delF === it.id ? 'Sicuro? Va nel cestino' : 'Elimina') + '</button></span></div>';
+  };
+  const kinds = [['doc', 'Pagina', '¶'], ['sheet', 'Tabella', '▦'], ['folder', 'Sezione', '▸']];
+  const adder = S.adding ? '<form class="addform" data-form="new" data-folder="' + esc(id) + '"><input id="new-title" placeholder="Scrivi il nome…" autocomplete="off" aria-label="Nome della nuova riga" required>'
+      + '<div class="seg" role="group" aria-label="Che cosa diventa">' + kinds.map(([k, l, ic]) => '<button type="button" data-act="kind" data-kind="' + k + '" aria-pressed="' + ((S.newKind || 'doc') === k) + '">' + ic + ' ' + l + '</button>').join('') + '<label class="kindup">⤒ Documento dal telefono o dal computer<input type="file" class="sr" data-upload="' + esc(id) + '" multiple></label></div>'
+      + '<div class="seg"><button class="btn p"' + (S.busy ? ' disabled' : '') + '>Crea</button><button type="button" class="btn" data-act="cancel-new">Annulla</button></div></form>'
+    : '<button type="button" class="addrow" data-act="add">+ Clicca per aggiungere una riga</button>';
+  const rows = list ? (list.length ? list.map(row).join('') : '') : f && f.err ? '<div class="note w">' + esc(f.err) + '</div>' : '<p class="empty"><span class="ld"></span> Apro la cartella…</p>';
+  return '<p class="crumbs" style="margin:0">' + crumbs + '</p><header><h1>' + esc(S.fname[id] || '…') + '</h1><p class="sub" style="margin:4px 0 0">Clicca su una riga vuota per aggiungere una pagina, una tabella, una sezione o un documento. Le pagine si aprono in Google Docs, dove scrivi come vuoi.</p></header>'
+    + (S.lastDoc ? '<div class="note i">Creata «' + esc(S.lastDoc.title) + '»: <a href="' + esc(S.lastDoc.url) + '" target="_blank" rel="noopener">aprila ↗</a></div>' : '')
+    + '<section class="card page" data-drop="' + esc(id) + '">' + rows + adder + (list && !list.length && !S.adding ? '<p class="empty" style="padding:4px 6px">Pagina vuota. Puoi anche trascinare qui un documento.</p>' : '') + '</section>';
+}
+/* ---------- shell ---------- */
+function route() { const h = (location.hash || '#oggi').slice(1) || 'oggi'; const alias = { task: 'cose', portfolio: 'progetti', inbox: 'oggi', posta: 'oggi', sistema: 'oggi' }; return alias[h] || h; }
+function sectionOf(v) { const t = v.split('/')[0]; return t.startsWith('p-') ? 'progetti' : t === 'vita' || t === 'lavoro' ? 'spazi' : t; }
+function renderSide() {
+  const v = route(); const top = v.split('/')[0]; const sec = sectionOf(v);
+  document.querySelectorAll('#nav > a').forEach((a) => { if (a.dataset.v === top) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  document.querySelectorAll('#tabbar a').forEach((a) => { if (a.dataset.t === sec) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  const sub = (root, base, el) => { const f = S.files[root]; const kids = f && f.list ? f.list.filter((x) => /folder/.test(x.mimeType)).map((x) => ({ k: x.title, id: x.id })) : root === VITA ? AREE_VITA : [];
+    document.getElementById(el).innerHTML = kids.map((k) => '<a href="#' + base + '/' + esc(k.id) + '"' + (v === base + '/' + k.id ? ' aria-current="page"' : '') + '>' + esc(k.k) + '</a>').join(''); };
+  sub(VITA, 'vita', 'sub-vita'); sub(LAVORO, 'lavoro', 'sub-lavoro');
+  document.getElementById('plist').innerHTML = active().map((p) => '<a class="plink" href="#p-' + esc(p.ID) + '"' + (v === 'p-' + p.ID ? ' aria-current="page"' : '') + '><span class="dot" style="background:' + pcolor(p.ID) + '"></span>' + esc(p.Nome) + '</a>').join('');
+  const set = (id, t) => { const n = document.getElementById(id); if (n) n.textContent = t; };
+  set('n-cose', perTe().filter(isNow).length || ''); set('n-idee', T('IDEE').filter((r) => (r.Stato || 'IN_ARRIVO') === 'IN_ARRIVO' && r.Titolo).length || '');
+  const anyErr = Object.keys(S.err).length;
+  document.getElementById('health').innerHTML = '<span style="display:flex;gap:7px;align-items:center;font-weight:600;color:' + (anyErr ? 'var(--bad)' : 'var(--muted)') + '"><span class="dot" style="background:' + (anyErr ? 'currentColor' : 'var(--ok)') + '"></span>' + (anyErr ? 'Alcuni dati non letti' : '<span><span class="hl">Letto dal foglio alle </span>' + esc(S.readAt || '') + '</span>') + '</span><button type="button" class="linkbtn" data-act="refresh" ' + (S.busy ? 'disabled' : '') + '>Rileggi</button>';
+}
+function render() {
+  if (!S.mcp) return;
+  const v = route(); const el = document.getElementById('view'); const ae = document.activeElement; const keep = ae && ae.id && el.contains(ae) ? { id: ae.id, val: ae.value, s: ae.selectionStart } : null;
+  let html;
+  if (v === 'progetti') html = vProgetti(); else if (v.startsWith('p-')) html = vProgetto(v.slice(2)); else if (v === 'cose') html = vCose(); else if (v === 'idee') html = vIdee(); else if (v === 'spazi') html = vSpazi(); else if (v === 'trova') html = vTrova();
+  else if (v === 'vita' || v.startsWith('vita/')) html = vSpazio(VITA, v.split('/')[1]); else if (v === 'lavoro' || v.startsWith('lavoro/')) html = vSpazio(LAVORO, v.split('/')[1]); else html = vOggi();
+  const typed = [...el.querySelectorAll('textarea')].map((t) => [t.id, t.value, t.closest('details') ? t.closest('details').open : null]);
+  el.innerHTML = html;
+  typed.forEach(([tid, val, open]) => { const t = tid && document.getElementById(tid); if (t && el.contains(t)) { t.value = val; if (open && t.closest('details')) t.closest('details').open = true; } });
+  if (keep) { const n = document.getElementById(keep.id); if (n) { if (keep.val !== undefined) n.value = keep.val; n.focus(); try { if (keep.s != null) n.setSelectionRange(keep.s, keep.s); } catch (e) { /* not a text field */ } } }
+  renderSide(); drawDlg();
+}
+document.addEventListener('submit', (ev) => {
+  const f = ev.target; if (f.id === 'f-idea') { ev.preventDefault(); const d = new FormData(f); const t = String(d.get('t') || '').trim(); if (!t) return; saveIdea(f.dataset.id, t, String(d.get('n') || '').trim(), String(d.get('c')), String(d.get('s'))); return; }
+  if (f.dataset.form === 'ans') { ev.preventDefault(); const t = f.querySelector('textarea'); answerThing(f.dataset.id, t ? t.value : ''); return; }
+  if (f.dataset.form === 'new') { ev.preventDefault(); const t = f.querySelector('#new-title').value.trim(); if (!t) return; newItem(f.dataset.folder, S.newKind || 'doc', t); }
+  if (f.dataset.form === 'ren') { ev.preventDefault(); const t = f.querySelector('input').value.trim(); if (!t) return; renameFile(f.dataset.id, f.dataset.folder, t); }
+});
+document.addEventListener('change', (ev) => {
+  const t = ev.target;
+  if (t.matches('[data-ui-chk]')) { S.ui[t.dataset.uiChk] = t.checked; S.ui.aiMore = 40; render(); }
+  if (t.matches('[data-upload]')) { S.adding = false; upload(t.dataset.upload, t.files); t.value = ''; }
+});
+document.addEventListener('input', (ev) => { const t = ev.target; if (t.id === 'find-q') { S.ui.q = t.value; render(); } });
+document.addEventListener('toggle', (ev) => { const d = ev.target; if (d.matches && d.matches('details[data-ai]') && d.open && !S.md[d.dataset.ai]) loadProject(d.dataset.ai); }, true);
+document.addEventListener('click', (ev) => {
+  const o = ev.target.closest('[data-open]'); if (o) { openDlg(o.dataset.open); return; }
+  const b = ev.target.closest('button'); if (!b) return; const a = b.dataset.act;
+  if (b.dataset.ui) { S.ui[b.dataset.ui] = b.dataset.val; render(); }
+  if (b.dataset.mv) moveIdea(b.dataset.mv, b.dataset.to);
+  if (a === 'close') closeDlg();
+  if (a === 'done-pt') doneThing(b.dataset.id);
+  if (a === 'ans-opt') { const r = T('PER_TE').find((x) => x.ID === b.dataset.id); const o2 = r ? opts(r)[Number(b.dataset.i)] : ''; if (o2) answerThing(b.dataset.id, o2); }
+  if (a === 'approve') approveThing(b.dataset.id, true);
+  if (a === 'discard') approveThing(b.dataset.id, false);
+  if (a === 'undo') undoLast();
+  if (a === 'del-idea') { if (!S.del) { S.del = true; drawDlg(); } else moveIdea(b.dataset.id, 'ELIMINATA', 'Idea eliminata. Resta nascosta nel foglio, se cambi idea.'); }
+  if (a === 'add') { S.adding = true; S.newKind = 'doc'; S.ren = null; render(); const n = document.getElementById('new-title'); if (n) n.focus(); }
+  if (a === 'kind') { S.newKind = b.dataset.kind; render(); }
+  if (a === 'cancel-new') { S.adding = false; S.newKind = null; render(); }
+  if (a === 'ren') { S.ren = b.dataset.id; S.delF = null; S.adding = false; render(); const n = document.getElementById('ren-title'); if (n) { n.focus(); n.select(); } }
+  if (a === 'cancel-ren') { S.ren = null; render(); }
+  if (a === 'del-file') { if (S.delF !== b.dataset.id) { S.delF = b.dataset.id; render(); } else trashFile(b.dataset.id, b.dataset.folder); }
+  if (a === 'mv') moveThing(b.dataset.id, b.dataset.how);
+  if (a === 'ord') { S.ui.ord = !S.ui.ord; render(); }
+  if (a === 'ai-more') { S.ui.aiMore += 40; render(); }
+  if (a === 'refresh') refresh();
+});
+dlg().addEventListener('close', () => { S.dlg = null; });
+dlg().addEventListener('click', (ev) => { if (ev.target === dlg()) closeDlg(); });
+document.addEventListener('dragover', (ev) => { const z = ev.target.closest && ev.target.closest('[data-drop]'); if (z) { ev.preventDefault(); z.classList.add('on'); } });
+document.addEventListener('dragleave', (ev) => { const z = ev.target.closest && ev.target.closest('[data-drop]'); if (z) z.classList.remove('on'); });
+document.addEventListener('drop', (ev) => { const z = ev.target.closest && ev.target.closest('[data-drop]'); if (z) { ev.preventDefault(); z.classList.remove('on'); upload(z.dataset.drop, ev.dataTransfer.files); } });
+window.addEventListener('hashchange', () => { S.newKind = null; S.adding = false; S.ren = null; S.delF = null; S.lastDoc = null; render(); window.scrollTo(0, 0); if (route() === 'trova') { const n = document.getElementById('find-q'); if (n) n.focus(); } });
+async function refresh() {
+  if (S.busy) return; S.busy = true; render();
+  try { await S.mcp.invalidate(); } catch (e) { /* nothing cached */ }
+  await loadTabs(true); S.readAt = hm(); S.md = {}; S.files = {};
+  S.busy = false; render(); loadFiles(VITA, true); loadFiles(LAVORO, true);
+}
+async function boot() {
+  let mcp = null; try { mcp = window.cortexGoogle ? await window.cortexGoogle.ready() : null; } catch (e) { mcp = null; }
+  if (!mcp) return; /* the sign-in screen is already on the page */
+  S.mcp = mcp; await loadTabs(false); S.readAt = hm(); render(); loadFiles(VITA); loadFiles(LAVORO);
+}
+boot();
+}
+</script>
+<script>if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); }); }</script>
+</body>
+</html>
