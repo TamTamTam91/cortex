@@ -141,6 +141,8 @@ dialog::backdrop{background:rgba(15,17,21,.45)}
 .ans{display:flex;flex-direction:column;gap:8px}
 .ans textarea{min-height:84px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card);font-size:16px;resize:vertical}
 .chip.wait{background:var(--warns);color:var(--warn)}
+.chip.ok{background:var(--oks);color:var(--ok)}
+.pari{margin:0;font-size:13px;line-height:1.45}.pari.late{color:var(--warn);font-weight:600}
 .alert{display:flex;flex-direction:column;gap:4px}
 .toastrow{display:flex;gap:12px;align-items:center;justify-content:space-between}
 .toastrow button{min-height:36px;padding:0 12px;border-radius:8px;border:1px solid currentColor;background:transparent;color:inherit;font-weight:700}
@@ -368,7 +370,7 @@ const COLS = [['IN_ARRIVO', 'Nuove', 'light-dark(#FFF7E6,#2A2312)'], ['DA_SVILUP
 const ALIAS = { cortex: 'SB', 'lean lab': 'LL', 'lean-up': 'LL', 'balæn': 'NH', balaen: 'NH' };
 const STW = { in_corso: 'in corso', in_revisione: 'da rivedere', da_avviare: 'da iniziare', pianificate: 'in programma', backlog: 'in lista', bloccate: 'ferma', altro: '' };
 const MAX_NOW = 7;
-const S = { mcp: null, tab: {}, err: {}, md: {}, files: {}, fname: {}, fparent: {}, ui: { f: 'TUTTO', ai: false, fi: 'TUTTE', aiMore: 40, ord: false, q: '' }, busy: false, dlg: null, del: false, newKind: null, adding: false, ren: null, delF: null, undo: null };
+const S = { mcp: null, readMs: 0, tmod: {}, tab: {}, err: {}, md: {}, files: {}, fname: {}, fparent: {}, ui: { f: 'TUTTO', ai: false, fi: 'TUTTE', aiMore: 40, ord: false, q: '' }, busy: false, dlg: null, del: false, newKind: null, adding: false, ren: null, delF: null, undo: null };
 S.fname[VITA] = 'Vita privata'; S.fname[LAVORO] = 'Lavoro';
 AREE_VITA.forEach((a) => { S.fname[a.id] = a.k; S.fparent[a.id] = VITA; });
 
@@ -461,6 +463,37 @@ function aligned(pid) {
 }
 function alignW(pid) { const a = aligned(pid); return a.none ? '' : a.todo ? (a.todo === 1 ? 'una tua riga da confermare' : a.todo + ' tue righe da confermare') : 'le tue righe allineate ' + giorno(a.date); }
 function lastStep(pid) { const s = String((T('PUNTO').find((r) => r.Progetto === pid) || {}).Ultimo_passo || '').trim(); if (!s) return null; const m = s.match(/^(\d{4}-\d{2}-\d{2})[,\s·:-]*(.*)$/); return m ? { d: m[1], t: m[2] } : { d: '', t: s }; }
+/* in pari (PROTOCOLLO 1.5): TASKS.md not newer than PUNTO › TASKS_letto_il, compared to the minute, and no open row without Allineato_il */
+const berlinHM = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : new Intl.DateTimeFormat('sv-SE', { ...tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(d).replace(',', ''); };
+const quando = (s) => { const g = giorno(s); const m = String(s || '').match(/\d{4}-\d{2}-\d{2}[ T](\d{2}:\d{2})/); return g + (m ? ' alle ' + m[1] : ''); };
+function pari(pid) {
+  const pt = T('PUNTO').find((r) => r.Progetto === pid) || {}; const letto = String(pt.TASKS_letto_il || '').trim().replace('T', ' ').slice(0, 16);
+  const a = aligned(pid); const todo = a.todo || 0; const tm = S.tmod[pid];
+  if (!tm) return { unknown: true, todo };
+  const mod = berlinHM(tm); const late = !!mod && (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(letto) || mod > letto);
+  return { ok: !late && !todo, late, mod, letto, todo };
+}
+function pariW(pid) {
+  const x = pari(pid); if (x.unknown) return alignW(pid); if (x.ok) return 'in pari';
+  const parts = [];
+  if (x.late) parts.push('gli assistenti hanno lavorato ' + quando(x.mod) + ', ' + (x.letto ? 'le tue cose sono di ' + quando(x.letto) : 'le tue cose non sono ancora state allineate'));
+  if (x.todo) parts.push(x.todo === 1 ? 'una tua riga da confermare' : x.todo + ' tue righe da confermare');
+  return parts.join('; ');
+}
+function pariHtml(pid) {
+  const x = pari(pid); const w = pariW(pid); if (!w) return '';
+  if (!x.unknown && x.ok) return '<span class="chip ok" style="align-self:flex-start"><span class="dot" style="background:currentColor"></span>In pari</span>';
+  return '<p class="pari' + (x.unknown ? ' sub' : ' late') + '">' + esc(w.charAt(0).toUpperCase() + w.slice(1)) + '.</p>';
+}
+function behindSince(pid) {
+  const x = pari(pid); if (x.unknown || x.ok) return null; if (x.late) return x.mod;
+  const ds = T('PER_TE').filter((r) => r.Cosa_fare && r.Stato !== 'Fatto' && r.Stato !== 'Tolta' && pidOf(r.Progetto) === pid && !r.Allineato_il).map((r) => String(r.Aggiornato_il || '').slice(0, 10)).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+  return ds.length ? ds[0] + ' 00:00' : null;
+}
+async function loadTmod() {
+  await Promise.all(active().filter((p) => p.Cartella_ID).map(async (p) => { try { const f = await findFile(p.Cartella_ID, 'TASKS.md'); S.tmod[p.ID] = f && f.modifiedTime ? f.modifiedTime : ''; } catch (e) { S.tmod[p.ID] = null; } }));
+  render();
+}
 function stepW(pid) { const l = lastStep(pid); return l ? 'Ultimo passo avanti' + (l.d ? ' ' + giorno(l.d) : '') + (l.t ? ': ' + l.t : '') : ''; }
 function links(s) { return String(s || '').split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const i = l.search(/https:\/\//); if (i < 0) return null; return { t: l.slice(0, i).replace(/[:\s·-]+$/, '') || 'Apri', u: l.slice(i).split(/\s/)[0] }; }).filter((x) => x && safeUrl(x.u)); }
 function steps(s) { return String(s || '').split('\n').map((l) => l.replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean); }
@@ -688,10 +721,13 @@ function outro(rest, later) {
   return a.join(' ') || 'Fatto questo, il resto della giornata è tuo.';
 }
 const setting = (k) => String((T('IMPOSTAZIONI').find((x) => x.Chiave === k) || {}).Valore || '').trim();
-const lastRun = () => { const rows = T('REGISTRO_AUTOMAZIONI').filter((r) => r.Giro === 'MATTINA' && (r.Esito === 'OK' || r.Esito === 'ACCESO')); return rows.length ? rows[rows.length - 1] : null; };
+const lastRun = (giro) => { const rows = T('REGISTRO_AUTOMAZIONI').filter((r) => r.Giro === (giro || 'MATTINA') && (r.Esito === 'OK' || r.Esito === 'ACCESO')); return rows.length ? rows[rows.length - 1] : null; };
 function sentinel(onlyAnswers) {
   const out = []; const on = setting('GIRI_ATTIVI');
   if (!onlyAnswers && on && on !== 'NO' && !S.err.REGISTRO_AUTOMAZIONI) { const lr = lastRun(); const q = lr ? lr.Quando : ''; const h = hoursSince(q); if (h === null || h > 26) out.push('<div class="note e alert"><b>Giacomo, il giro del mattino non lavora da più di un giorno.</b><span>' + (!q ? 'Non ha ancora mai lavorato.' : lr.Esito === 'ACCESO' ? 'È acceso da ' + esc(giorno(q)) + ', ma non ha ancora lavorato.' : 'L’ultima volta ha lavorato ' + esc(giorno(q)) + '.') + ' Scrivimelo in chat: controllo io.</span></div>'); }
+  if (!onlyAnswers && /SERA/.test(on) && !S.err.REGISTRO_AUTOMAZIONI) { const lr = lastRun('SERA'); const q = lr ? lr.Quando : ''; const h = hoursSince(q); if (h === null || h > 26) out.push('<div class="note e alert"><b>Giacomo, il giro della sera non lavora da più di un giorno.</b><span>' + (!q ? 'Non ha ancora mai lavorato.' : lr.Esito === 'ACCESO' ? 'È acceso da ' + esc(giorno(q)) + ', ma non ha ancora lavorato.' : 'L’ultima volta ha lavorato ' + esc(giorno(q)) + '.') + ' Scrivimelo in chat: controllo io.</span></div>'); }
+  if (!onlyAnswers && !S.err.PER_TE && !S.err.PUNTO) { const back = active().filter((p) => { const s = behindSince(p.ID); const h = s ? hoursSince(s) : null; return h !== null && h > 24; });
+    if (back.length) out.push('<div class="note e alert" data-behind="' + esc(back.map((p) => p.ID).join(' ')) + '"><b>Giacomo, ' + esc(back.length === 1 ? back[0].Nome + ' è indietro' : back.map((p) => p.Nome).join(', ') + ' sono indietro') + ' da più di un giorno.</b><span>Gli assistenti hanno lavorato, ma qui le tue cose non sono ancora aggiornate. Apri il progetto in Claude e scrivi «riprendi»: la guida rimette in ordine le tue cose.</span></div>'); }
   const late = lateAnswers(); if (late.length) { const ps = [...new Set(late.map((r) => r.Progetto))]; out.push('<div class="note w alert"><b>' + (late.length === 1 ? 'Una tua risposta aspetta' : late.length + ' tue risposte aspettano') + ' da più di tre giorni.</b><span>Nessuno l’ha ancora presa in carico: ' + esc(ps.join(', ')) + '. Le trovi in «Le tue cose», sotto «Hai risposto».</span></div>'); }
   return out.join('');
 }
@@ -736,11 +772,11 @@ function vCose() {
 function vProgetti() {
   const cards = projects().map((p) => {
     if (p.Stato !== 'ATTIVO') return '<section class="card" style="border-style:dashed"><h3>' + esc(p.Nome) + '</h3><span class="chip" style="align-self:flex-start">In pausa</span></section>';
-    const now = perTe().filter((r) => pidOf(r.Progetto) === p.ID).filter(isNow); const sw = stepW(p.ID); const aw = alignW(p.ID);
+    const now = perTe().filter((r) => pidOf(r.Progetto) === p.ID).filter(isNow); const sw = stepW(p.ID); const ph = pariHtml(p.ID);
     return '<section class="card"><div class="band" style="background:' + pcolor(p.ID) + '"></div><h3><a href="#p-' + esc(p.ID) + '" style="color:inherit">' + esc(p.Nome) + '</a></h3><p class="sub" style="margin:0">' + esc(p.Descrizione) + '</p>'
       + '<div style="display:flex;align-items:baseline;gap:8px"><span class="big">' + now.length + '</span><span class="sub">' + (now.length === 1 ? 'cosa aspetta te adesso' : 'cose aspettano te adesso') + '</span></div>'
       + (now.length ? '<div class="list">' + thing(now[0]) + '</div>' : '<p class="empty">Niente per te: gli assistenti vanno avanti.</p>')
-      + (sw || aw ? '<p class="sub" style="margin:0;font-size:13px">' + esc([sw, aw ? 'In Cortex: ' + aw : ''].filter(Boolean).join('. ')) + '</p>' : '')
+      + (sw ? '<p class="sub" style="margin:0;font-size:13px">' + esc(sw) + '</p>' : '') + ph
       + '<div style="display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13.5px;font-weight:600;margin-top:auto"><a href="#p-' + esc(p.ID) + '">Apri il progetto</a>' + (safeUrl(p.Cartella_URL) ? '<a href="' + esc(p.Cartella_URL) + '" target="_blank" rel="noopener">Cartella ↗</a>' : '') + '</div></section>';
   }).join('');
   return '<header><h1>Progetti</h1><p class="sub" style="margin:4px 0 0">In ogni progetto, cosa aspetta te.</p></header>' + errNote('PROGETTI') + '<div class="row">' + cards + '</div>';
@@ -755,10 +791,10 @@ function vProgetto(id) {
   const m = S.md[id]; const ai = aiList([id]); const pt = T('PUNTO').find((r) => r.Progetto === id) || {};
   const news = String(pt.Novita || '').split('\n').map((x) => x.trim()).filter(Boolean);
   const tp = String(pt.Tappe || '').split('\n').map((l) => l.split('|').map((x) => x.trim())).filter((x) => x[0]);
-  const meta = [stepW(id), alignW(id) ? 'In Cortex: ' + alignW(id) : ''].filter(Boolean).join('. ');
+  const meta = stepW(id); const ph = pariHtml(id);
   return '<p class="crumbs" style="margin:0"><a href="#progetti">Progetti</a> › ' + esc(p.Nome) + '</p>'
     + '<header style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;gap:12px;align-items:center"><span style="width:14px;height:40px;border-radius:6px;background:' + pcolor(id) + '"></span><h1>' + esc(p.Nome) + '</h1></div><p class="sub" style="margin:0;font-size:16px">' + esc(p.Descrizione) + '</p>'
-    + (meta ? '<p class="sub" style="margin:0;font-size:13.5px">' + esc(meta) + '</p>' : '')
+    + (meta ? '<p class="sub" style="margin:0;font-size:13.5px">' + esc(meta) + '</p>' : '') + ph
     + '<div class="seg">' + (safeUrl(p.Cartella_URL) ? '<a class="btn" href="' + esc(p.Cartella_URL) + '" target="_blank" rel="noopener">Cartella ↗</a>' : '') + '</div></header>'
     + '<section class="card"><h2>Il punto</h2><p class="punto">' + esc(pt.Frase || msg) + '</p>'
     + (now.length ? '<div class="inl"><p class="t">' + esc(now[0].Cosa_fare) + '</p>' + detail(now[0], true) + '</div>' : '')
@@ -900,14 +936,19 @@ window.addEventListener('hashchange', () => { S.newKind = null; S.adding = false
 async function refresh() {
   if (S.busy) return; S.busy = true; render();
   try { await S.mcp.invalidate(); } catch (e) { /* nothing cached */ }
-  await loadTabs(true); S.readAt = hm(); S.md = {}; S.files = {};
-  S.busy = false; render(); loadFiles(VITA, true); loadFiles(LAVORO, true);
+  await loadTabs(true); S.readAt = hm(); S.readMs = Date.now(); S.md = {}; S.files = {}; S.tmod = {};
+  S.busy = false; render(); loadTmod(); loadFiles(VITA, true); loadFiles(LAVORO, true);
 }
 async function boot() {
   let mcp = null; try { mcp = window.cortexGoogle ? await window.cortexGoogle.ready() : null; } catch (e) { mcp = null; }
   if (!mcp) return; /* the sign-in screen is already on the page */
-  S.mcp = mcp; await loadTabs(false); S.readAt = hm(); render(); loadFiles(VITA); loadFiles(LAVORO);
+  S.mcp = mcp; await loadTabs(false); S.readAt = hm(); S.readMs = Date.now(); render(); loadTmod(); loadFiles(VITA); loadFiles(LAVORO);
 }
+/* coming back to the app: reread the sheet by itself when the last read is older than five minutes */
+const REREAD_MS = 5 * 60 * 1000;
+function rereadIfOld() { if (document.visibilityState === 'visible' && S.mcp && !S.busy && Date.now() - (S.readMs || 0) > REREAD_MS) refresh(); }
+document.addEventListener('visibilitychange', rereadIfOld);
+window.addEventListener('pageshow', (ev) => { if (ev.persisted) rereadIfOld(); });
 boot();
 }
 </script>
