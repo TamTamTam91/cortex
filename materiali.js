@@ -9,16 +9,17 @@
   const CX = window.CX; if (!CX) return;
   const { S, esc, safeUrl, T } = CX;
   const CFG = { NH: { brand: 'BALÆN', revisioni: '1g4tzKLzndj0DW2TnRQXzX104wvA1cjMA', cartella: 'https://drive.google.com/drive/folders/1-VjqOCMnlel7DQmsN6fm672V2tI30YpF', rm: 'My files › Business › Negative Heel Slippers › __LAST' } };
-  const CH = [['', 'Tutti'], ['Instagram', 'Instagram'], ['Landing', 'Landing'], ['Annunci', 'Annunci']];
+  const CH = [['', 'Tutti'], ['Instagram', 'Instagram'], ['Facebook', 'Facebook'], ['Landing', 'Landing'], ['Annunci', 'Annunci']];
   const ESITO = { Approvo: 'Approvato', 'Da cambiare': 'In correzione', 'Decidi tu': 'Decidi tu' };
-  const M = { tab: {}, at: 0, loading: false, err: null, ch: '', blobs: {}, pend: {}, form: null, pd: false, sess: null, fix: null, undo: null, vt: null, vid: null, asking: null };
+  const M = { tab: {}, at: 0, loading: false, err: null, ch: '', blobs: {}, pend: {}, form: null, pd: false, sess: null, fix: null, undo: null, vt: null, vid: null, asking: null, weeks: 4, confirmPub: null };
 
   /* ---------- reading ---------- */
   async function load(fresh) {
     if (M.loading) return; M.loading = true;
     try {
       const [a, b, c] = await Promise.all(['MATERIALI', 'VERSIONI', 'NOTE'].map((t) => CX.readTab(t, fresh)));
-      M.tab = { MATERIALI: a, VERSIONI: b, NOTE: c }; M.err = null;
+      let g = []; try { g = await CX.readTab('REGOLE_MATERIALI', fresh); } catch (e) { g = []; }
+      M.tab = { MATERIALI: a, VERSIONI: b, NOTE: c, REGOLE: g }; M.err = null;
     } catch (e) { M.err = CX.errText(e); }
     M.at = Date.now(); M.loading = false; CX.render();
   }
@@ -44,7 +45,7 @@
   async function setMat(r, stato, ver) {
     const ok = stato === 'Approvato';
     await put('MATERIALI', 'F' + r._row + ':F' + r._row, [[stato]]);
-    await put('MATERIALI', 'I' + r._row + ':J' + r._row, [[ok ? CX.txt(CX.today()) : '', ok ? (ver || r.Versione) : '']]);
+    if (stato !== 'Pubblicato' && stato !== 'In programma') await put('MATERIALI', 'I' + r._row + ':J' + r._row, [[ok ? CX.txt(CX.today()) : '', ok ? (ver || r.Versione) : '']]);
     await put('MATERIALI', 'L' + r._row + ':M' + r._row, [[CX.txt(now()), 'GIACOMO']]);
   }
   async function addNote(o) {
@@ -115,6 +116,24 @@
       await load(true); CX.toast('Riaperto: è di nuovo da rivedere.');
     });
   }
+  /* passo 2: Giacomo publishes by hand, then says so here; rules proposed by the assistants wait for his yes */
+  async function published(id) {
+    await CX.guard(async () => {
+      const r = await matRow(id); if (r.Stato !== 'In programma') throw { message: 'Questo materiale non è più in programma: forse è cambiato altrove.' };
+      await addNote({ mat: id, ver: r.Versione, tipo: 'ESITO', testo: 'Pubblicato', giro: r.Giro });
+      await setMat(r, 'Pubblicato', r.Versione); M.confirmPub = null;
+      await load(true); CX.toast('Segnato come pubblicato. Grazie.');
+    });
+  }
+  async function ruleSet(id, ok) {
+    await CX.guard(async () => {
+      const rows = await CX.readTab('REGOLE_MATERIALI', true); M.tab.REGOLE = rows; const r = rows.find((x) => x.ID === id); if (!r) throw CX.gone;
+      if (r.Stato !== 'Proposta') throw { message: 'Questa regola è già stata decisa.' };
+      await put('REGOLE_MATERIALI', 'G' + r._row + ':G' + r._row, [[ok ? 'Approvata' : 'Tolta']]);
+      await put('REGOLE_MATERIALI', 'I' + r._row + ':I' + r._row, [[CX.txt(now())]]);
+      await load(true); CX.toast(ok ? 'Regola approvata: il Controllore la usa da adesso.' : 'Regola tolta: non si usa.');
+    });
+  }
   async function finishedRm(pid) {
     const t = taskOf(pid); if (!t) return;
     await CX.answerThing(t.ID, 'Ho finito sul reMarkable: prendete le note.');
@@ -173,13 +192,67 @@
     if (vid) { const id = vid.dataset.mvid; vid.removeAttribute('data-mvid'); blob(id).then((u) => { if (!u) { vid.replaceWith(Object.assign(document.createElement('p'), { className: 'empty', textContent: 'Il video non si carica da qui: aprilo da «Apri l’originale».' })); return; } vid.src = u; if (M.vt != null) { const t = M.vt; vid.addEventListener('loadedmetadata', () => { vid.currentTime = t; }, { once: true }); } }); }
   }
 
+  /* ---------- passo 2 helpers: caption, check, dates, rules ---------- */
+  const capHtml = (t) => esc(t).replace(/(^|\s)(#[\p{L}\p{N}_]+)/gu, '$1<span class="mtag">$2</span>').replace(/\n/g, '<br>');
+  const social = (m) => ['Instagram', 'Facebook', 'Annunci'].includes(m.Canale);
+  const caption = (v, m) => (!social(m) ? '' : String(v.Testo_post || '').trim()
+    ? '<div class="mcap"><h4 style="margin:0">Il testo del post</h4><p style="margin:0">' + capHtml(String(v.Testo_post).trim()) + '</p></div>'
+    : '<p class="sub" style="margin:0">Il testo del post non è ancora in Cortex.</p>');
+  const ctrl = (v) => (String(v.Controllo || '').trim() ? '<p class="mctrl">Controllato prima di te' + (v.Controllato_il ? ' (' + esc(CX.giorno(v.Controllato_il)) + ')' : '') + ': ' + esc(v.Controllo) + '</p>' : '');
+  const dkey = (s) => String(s || '').slice(0, 10);
+  const ora = (s) => (String(s || '').match(/\d{1,2}:\d{2}/) || [''])[0];
+  const pd2 = (n) => String(n).padStart(2, '0');
+  const keyOf = (d) => d.getFullYear() + '-' + pd2(d.getMonth() + 1) + '-' + pd2(d.getDate());
+  const addD = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  const monday = (d) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); return addD(x, -((x.getDay() + 6) % 7)); };
+  const GG = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
+  const MM = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+  const dW = (d) => GG[(d.getDay() + 6) % 7] + ' ' + d.getDate();
+  const rulesOf = (pid) => (M.tab.REGOLE || []).filter((r) => r.ID && (!r.Progetto || CX.pidOf(r.Progetto) === pid));
+  const dated = (pid) => mats(pid).filter((m) => /^\d{4}-\d{2}-\d{2}/.test(String(m.Uscita || '')) && (m.Stato === 'In programma' || m.Stato === 'Pubblicato' || m.Stato === 'Approvato'))
+    .sort((a, b) => (String(a.Uscita) < String(b.Uscita) ? -1 : 1));
+  function subnav(pid, at) {
+    const n = rulesOf(pid).filter((r) => r.Stato === 'Proposta').length;
+    const it = (k, l, extra) => '<a href="#p-' + esc(pid) + '/materiali' + (k ? '/' + k : '') + '"' + (at === k ? ' aria-current="page"' : '') + '>' + l + (extra || '') + '</a>';
+    return '<nav class="msub" aria-label="Materiali">' + it('', 'Scaffale') + it('calendario', 'Calendario') + it('regole', 'Regole', n ? ' <span class="mdot">' + n + '</span>' : '') + '</nav>';
+  }
+  function vCalendario(p) {
+    const pid = p.ID; const all = dated(pid); const by = {}; all.forEach((m) => { const k = dkey(m.Uscita); (by[k] = by[k] || []).push(m); });
+    const today = CX.today(); const start = monday(new Date()); let h = '';
+    const late = all.filter((m) => m.Stato !== 'Pubblicato' && dkey(m.Uscita) < today);
+    if (late.length) h += '<div class="note w"><b>Data passata, non ancora segnato come pubblicato:</b> ' + late.map((m) => '<a href="#p-' + esc(pid) + '/materiali/m/' + esc(m.ID) + '">' + esc(short(m)) + '</a>').join(', ') + '</div>';
+    for (let w = 0; w < M.weeks; w++) {
+      const ws = addD(start, w * 7); const we = addD(ws, 6); let rows = '';
+      for (let d = 0; d < 7; d++) {
+        const day = addD(ws, d); const k = keyOf(day); const its = by[k] || [];
+        if (!its.length && k !== today) continue;
+        rows += '<div class="mday' + (k === today ? ' today' : '') + (its.length > 2 ? ' full' : '') + (k < today ? ' past' : '') + '"><span class="mdl">' + esc(dW(day)) + (k === today ? ' · oggi' : '') + (its.length > 2 ? ' · giorno pieno' : '') + '</span>'
+          + (its.length ? its.map((m) => '<a class="mcs" href="#p-' + esc(pid) + '/materiali/m/' + esc(m.ID) + '"><span class="mth s">' + (verOf(m).Anteprima_ID ? '<img alt="" data-mimg="' + esc(verOf(m).Anteprima_ID) + '">' : '') + '</span><span class="mct"><b>' + esc(short(m)) + '</b><span>' + esc([ora(m.Uscita), m.Canale, m.Campagna].filter(Boolean).join(' · ')) + '</span></span>' + pill(m.Stato) + '</a>').join('') : '<span class="sub">Niente in uscita.</span>') + '</div>';
+      }
+      h += '<section class="card mweek"><h2>Settimana dal ' + ws.getDate() + ' ' + MM[ws.getMonth()] + ' al ' + we.getDate() + ' ' + MM[we.getMonth()] + '</h2>' + (rows || '<p class="empty mempty">Settimana vuota: niente in programma.</p>') + '</section>';
+    }
+    const after = all.filter((m) => dkey(m.Uscita) > keyOf(addD(start, M.weeks * 7 - 1)));
+    h += '<button type="button" class="btn" data-mact="weeks">Mostra altre settimane' + (after.length ? ' (' + after.length + ' più avanti)' : '') + '</button>';
+    const nod = mats(pid).filter((m) => (m.Stato === 'Approvato' || m.Stato === 'In programma') && !dkey(m.Uscita) && social(m));
+    if (nod.length) h += '<section class="card"><h2>Approvati senza data · ' + nod.length + '</h2><p class="sub" style="margin:0">Pronti, ma nessuno ha ancora deciso quando escono.</p><div class="mgrid">' + nod.map(thumb).join('') + '</div></section>';
+    return subnav(pid, 'calendario') + '<header><h1 style="margin:0">Calendario dei post</h1><p class="sub" style="margin:4px 0 0">Cosa esce e quando. Pubblichi sempre tu: poi tocca «L’ho pubblicato» nella scheda.</p></header><div class="mcal">' + h + '</div>';
+  }
+  function vRegole(p) {
+    const pid = p.ID; const rs = rulesOf(pid); const pr = rs.filter((r) => r.Stato === 'Proposta'); const on = rs.filter((r) => r.Stato === 'Approvata');
+    const one = (r, act) => '<div class="mrule"><b>' + esc(r.Regola) + '</b>' + (r.Perche ? '<span class="sub">Perché: ' + esc(r.Perche) + '</span>' : '') + '<span class="sub">' + esc([r.Canale || 'Tutti i canali', r.Origine].filter(Boolean).join(' · ')) + '</span>'
+      + (act ? '<div class="seg"><button type="button" class="btn p" data-mact="rule" data-ok="1" data-id="' + esc(r.ID) + '"' + dis() + '>Approvo</button><button type="button" class="btn" data-mact="rule" data-ok="" data-id="' + esc(r.ID) + '"' + dis() + '>No</button></div>' : '') + '</div>';
+    return subnav(pid, 'regole') + '<header><h1 style="margin:0">Le regole dei materiali</h1><p class="sub" style="margin:4px 0 0">Il Controllore usa solo le regole che hai approvato. Le proposte nascono dalle tue note che si ripetono.</p></header>'
+      + '<section class="card"><h2>Da decidere · ' + pr.length + '</h2>' + (pr.length ? pr.map((r) => one(r, true)).join('') : '<p class="empty">Nessuna proposta adesso.</p>') + '</section>'
+      + '<section class="card"><h2>In vigore · ' + on.length + '</h2>' + (on.length ? on.map((r) => one(r, false)).join('') : '<p class="empty">Ancora nessuna.</p>') + '</section>';
+  }
+
   /* ---------- views ---------- */
   const back = (pid, to, label) => '<p class="crumbs" style="margin:0"><a href="#p-' + esc(pid) + '/materiali' + (to ? '/' + to : '') + '">‹ ' + esc(label) + '</a></p>';
   const dis = () => (S.busy ? ' disabled' : '');
   const pill = (st) => '<span class="mst ' + ({ 'Da rivedere': 'r', 'In correzione': 'c', Approvato: 'a', 'Decidi tu': 'd', 'In programma': 'p', Pubblicato: 'a' }[st] || '') + '">' + esc(st || '—') + '</span>';
   function thumb(m) {
     const v = verOf(m);
-    return '<a class="mcard" href="#p-' + esc(CX.pidOf(m.Progetto)) + '/materiali/m/' + esc(m.ID) + '"><span class="mth">' + (v.Anteprima_ID ? '<img alt="" data-mimg="' + esc(v.Anteprima_ID) + '">' : '') + '</span><span class="mct"><b>' + esc(short(m)) + '</b><span>' + esc(kind(m) + ' · ' + (m.Versione || '')) + '</span></span></a>';
+    return '<a class="mcard" href="#p-' + esc(CX.pidOf(m.Progetto)) + '/materiali/m/' + esc(m.ID) + '"><span class="mth">' + (v.Anteprima_ID ? '<img alt="" data-mimg="' + esc(v.Anteprima_ID) + '">' : '') + '</span><span class="mct"><b>' + esc(short(m)) + '</b><span>' + esc(kind(m) + ' · ' + (m.Versione || '')) + '</span>' + (dkey(m.Uscita) && (m.Stato === 'In programma' || m.Stato === 'Pubblicato') ? '<span class="mdate">' + esc((m.Stato === 'Pubblicato' ? 'uscito ' : 'esce ') + CX.giorno(dkey(m.Uscita)) + (ora(m.Uscita) ? ' ' + ora(m.Uscita) : '')) + '</span>' : '') + '</span></a>';
   }
   function vScaffale(p) {
     const pid = p.ID; const c = CFG[pid]; const all = mats(pid);
@@ -188,14 +261,17 @@
     const by = (s) => list.filter((m) => m.Stato === s);
     const rv = by('Da rivedere'); const t = taskOf(pid); const rp = rmPending(pid);
     const sec = (title, arr, sub, extra, empty) => '<section class="card"><h2>' + esc(title) + ' · ' + arr.length + '</h2>' + (sub ? '<p class="sub" style="margin:0">' + esc(sub) + '</p>' : '') + (extra || '') + (arr.length ? '<div class="mgrid">' + arr.map(thumb).join('') + '</div>' : '<p class="empty">' + esc(empty || 'Nessuno.') + '</p>') + '</section>';
-    return (rp.length ? '<div class="note w alert"><b>Le tue note dal reMarkable aspettano il tuo sì.</b><span>Ho letto ' + rp.length + ' righe. <a href="#p-' + esc(pid) + '/materiali/note">Controllale e conferma ›</a></span></div>' : '')
+    const rpro = rulesOf(pid).filter((r) => r.Stato === 'Proposta').length;
+    const inp = by('In programma').slice().sort((x, y) => (String(x.Uscita || '9') < String(y.Uscita || '9') ? -1 : 1));
+    return subnav(pid, '') + (rpro ? '<div class="note i"><b>' + (rpro === 1 ? 'Una regola nuova aspetta' : rpro + ' regole nuove aspettano') + ' il tuo sì.</b> <a href="#p-' + esc(pid) + '/materiali/regole">Guardale ›</a></div>' : '')
+      + (rp.length ? '<div class="note w alert"><b>Le tue note dal reMarkable aspettano il tuo sì.</b><span>Ho letto ' + rp.length + ' righe. <a href="#p-' + esc(pid) + '/materiali/note">Controllale e conferma ›</a></span></div>' : '')
       + (t ? '<div class="note i"><b>' + esc(t.Cosa_fare) + '</b><br>' + (t.Stato === 'Risposto' ? 'Hai risposto: «' + esc(t.Risposta) + '». ' : '') + '<button type="button" class="linkbtn" data-open="pt:' + esc(t.ID) + '">Apri il task</button></div>' : '')
       + '<div class="seg" role="group" aria-label="Canale">' + CH.map(([k, l]) => '<button type="button" data-mact="ch" data-v="' + k + '" aria-pressed="' + (M.ch === k) + '">' + l + '</button>').join('') + '</div>'
       + sec('Da rivedere, tocca a te', rv, rv.length ? 'Solo questi aspettano te. Gli approvati non tornano.' : '', rv.length ? '<a class="btn p mbig" href="#p-' + esc(pid) + '/materiali/rivedi" data-mact="start">Rivedo dal telefono</a>' : '', 'Niente da rivedere adesso.')
       + sec('In correzione', by('In correzione'), 'Gli assistenti rifanno solo questi.', '', 'Nessuno.')
       + (by('Decidi tu').length ? sec('Decidono gli assistenti', by('Decidi tu'), 'Hai detto «Decidi tu»: scelgono loro e scrivono il perché nella scheda.') : '')
       + sec('Approvati', by('Approvato'), 'Chiusi: nessuno li tocca, a meno che tu non li riapra.', '', 'Ancora nessuno.')
-      + sec('In programma', by('In programma'), '', '', 'Ancora nessuno.')
+      + sec('In programma', inp, inp.length ? 'Escono nell’ordine qui sotto. Li pubblichi tu.' : '', inp.length ? '<a class="btn" href="#p-' + esc(pid) + '/materiali/calendario">Apri il calendario</a>' : '', 'Ancora nessuno.')
       + sec('Pubblicati', by('Pubblicato'), '', '', 'Ancora nessuno.')
       + (c ? '<section class="card"><h2>Hai rivisto sul reMarkable?</h2><p class="sub" style="margin:0">Se hai esportato il PDF con le tue note, caricalo qui: va nella cartella delle revisioni su Drive.</p><label class="btn mup">Carica il PDF con le tue note<input type="file" accept="application/pdf" class="sr" data-mup="' + esc(pid) + '"' + dis() + '></label><a class="sub" href="' + esc(c.cartella) + '" target="_blank" rel="noopener">Cartella dei materiali su Drive ↗</a></section>' : '');
   }
@@ -233,7 +309,7 @@
       + '<section class="card mrev"><h1 class="mh">' + esc(short(m)) + '</h1><p class="sub" style="margin:0">' + esc(kind(m) + ' · ' + vw(m.Versione)) + '</p>'
       + (v.Cosa_cambiato ? '<p style="margin:0"><b>Cosa è cambiato:</b> ' + esc(v.Cosa_cambiato) + '</p>' : '')
       + (M.prev && M.prev.Anteprima_ID ? '<div class="seg" role="group" aria-label="Prima o dopo"><button type="button" data-mact="pd" data-v="1" aria-pressed="' + M.pd + '">Prima</button><button type="button" data-mact="pd" data-v="" aria-pressed="' + !M.pd + '">Dopo</button></div>' : '')
-      + preview(m, v, mine) + '<p class="sub mhint" style="margin:0">' + esc(hint) + '</p>'
+      + ctrl(v) + preview(m, v, mine) + '<p class="sub mhint" style="margin:0">' + esc(hint) + '</p>' + caption(v, m)
       + '<div class="seg">' + (isV ? (M.vid === m.ID ? '<button type="button" class="btn" data-mact="vnote" data-id="' + esc(m.ID) + '">Nota a questo secondo</button><button type="button" class="btn" data-mact="vid" data-id="">Torna alla copertina</button>' : '<button type="button" class="btn" data-mact="vid" data-id="' + esc(m.ID) + '">Guarda il video</button>') : '')
       + (safeUrl(v.Apri_URL) ? '<a class="btn" href="' + esc(v.Apri_URL) + '" target="_blank" rel="noopener">Apri l’originale ↗</a>' : '') + '<button type="button" class="btn" data-mact="nf" data-id="' + esc(m.ID) + '">Scrivi una nota</button></div>'
       + noteForm(m)
@@ -276,10 +352,12 @@
     const m = mat(id); const pid = p.ID; if (!m || CX.pidOf(m.Progetto) !== pid) return back(pid, '', 'Materiali') + '<p class="empty">Materiale non trovato.</p>';
     const v = verOf(m); const vs = vers(m.ID).slice().reverse(); const ns = notesOf(m.ID).slice().reverse();
     return back(pid, '', 'Materiali') + '<section class="card mrev"><div class="ch" style="align-items:flex-start"><h1 class="mh">' + esc(short(m)) + '</h1>' + pill(m.Stato) + '</div><p class="sub" style="margin:0">' + esc(kind(m) + ' · ' + vw(m.Versione)) + (m.Approvato_il ? ' · approvato ' + esc(CX.giorno(m.Approvato_il)) + ' sulla ' + esc(m.Approvato_versione) : '') + '</p>'
+      + (dkey(m.Uscita) ? '<p style="margin:0"><b>' + (m.Stato === 'Pubblicato' ? 'Uscito' : 'Esce') + ':</b> ' + esc(CX.giorno(dkey(m.Uscita)) + (ora(m.Uscita) ? ' alle ' + ora(m.Uscita) : '')) + (m.Campagna ? ' · ' + esc(m.Campagna) : '') + '</p>' : (m.Campagna ? '<p style="margin:0"><b>Campagna:</b> ' + esc(m.Campagna) + '</p>' : '')) + ctrl(v)
       + '<div class="mpv">' + (v.Anteprima_ID ? '<img alt="Anteprima" data-mimg="' + esc(v.Anteprima_ID) + '">' : '') + '</div>' + (v.Fotogrammi_ID ? '<div class="mstrip"><img alt="Fotogrammi principali" data-mimg="' + esc(v.Fotogrammi_ID) + '"></div>' : '')
       + '<div class="seg">' + (safeUrl(v.Apri_URL) ? '<a class="btn" href="' + esc(v.Apri_URL) + '" target="_blank" rel="noopener">Apri l’originale ↗</a>' : '')
       + (m.Stato === 'Da rivedere' ? '<a class="btn p" href="#p-' + esc(pid) + '/materiali/rivedi/' + esc(m.ID) + '">Rivedilo adesso</a>' : '')
-      + (m.Stato === 'Approvato' ? '<button type="button" class="btn" data-mact="re" data-id="' + esc(m.ID) + '"' + dis() + '>' + (M.confirmRe === m.ID ? 'Sicuro? Torna da rivedere' : 'Riapri') + '</button>' : '') + '</div>'
+      + (m.Stato === 'Approvato' ? '<button type="button" class="btn" data-mact="re" data-id="' + esc(m.ID) + '"' + dis() + '>' + (M.confirmRe === m.ID ? 'Sicuro? Torna da rivedere' : 'Riapri') + '</button>' : '')
+      + (m.Stato === 'In programma' ? '<button type="button" class="btn p" data-mact="pub" data-id="' + esc(m.ID) + '"' + dis() + '>' + (M.confirmPub === m.ID ? 'Sicuro? L’hai pubblicato davvero' : 'L’ho pubblicato') + '</button>' : '') + '</div>' + caption(v, m)
       + (m.Note ? '<div class="note i">' + esc(m.Note) + '</div>' : '')
       + '<h4>Versioni</h4><ol class="mnotes">' + vs.map((x) => '<li><span><b>' + esc(x.Versione) + '</b> · ' + esc(CX.giorno(x.Data)) + '<br>' + esc(x.Cosa_cambiato || '') + '</span></li>').join('') + '</ol>'
       + (ns.length ? '<h4>Le tue note e le tue scelte</h4><ol class="mnotes">' + ns.map((n) => '<li><span>' + (n.Tipo === 'ESITO' ? '<b>' + esc(n.Testo) + '</b>' : '«' + esc(n.Testo) + '»') + ' <span class="sub">' + esc(n.Versione + ' · ' + CX.giorno(n.Scritto_il) + (n.Fonte === 'REMARKABLE' ? ' · dal reMarkable' : '') + (n.Stato === 'DA_CONFERMARE' ? ' · da confermare' : '')) + '</span>' + (n.Risposta ? '<br><span class="sub">Risposta: ' + esc(n.Risposta) + '</span>' : '') + '</span></li>').join('') + '</ol>' : '')
@@ -292,6 +370,8 @@
     if (a === 'rivedi') return vRivedi(p, b);
     if (a === 'note') return vNote(p);
     if (a === 'm' && b) return vScheda(p, b);
+    if (a === 'calendario') return vCalendario(p);
+    if (a === 'regole') return vRegole(p);
     M.sess = null; return vScaffale(p);
   }
   /* the review task in «Le tue cose» (mockup 1) */
@@ -332,6 +412,9 @@
     if (a === 'fix') { M.fix = b.dataset.key; CX.render(); }
     if (a === 'fix-x') { M.fix = null; CX.render(); }
     if (a === 'rm-ok') confirmRm(b.dataset.p);
+    if (a === 'weeks') { M.weeks += 4; CX.render(); }
+    if (a === 'rule') ruleSet(b.dataset.id, !!b.dataset.ok);
+    if (a === 'pub') { if (M.confirmPub !== b.dataset.id) { M.confirmPub = b.dataset.id; CX.render(); } else published(b.dataset.id); }
   });
   document.addEventListener('click', (ev) => { const u = ev.target.closest('#toast [data-act=undo]'); if (u && M.undoArmed) { ev.stopImmediatePropagation(); undoEsito(); } }, true);
   document.addEventListener('submit', (ev) => {
@@ -341,7 +424,7 @@
     if (f.dataset.mform === 'fix') saveFix(f.dataset.key, d);
   });
   document.addEventListener('change', (ev) => { const t = ev.target; if (t.matches && t.matches('[data-mup]')) { const f = t.files && t.files[0]; t.value = ''; uploadPdf(t.dataset.mup, f); } });
-  window.addEventListener('hashchange', () => { M.form = null; M.asking = null; M.fix = null; M.confirmRe = null; M.pd = false; if (!/\/materiali\/rivedi/.test(location.hash)) M.vid = null; });
+  window.addEventListener('hashchange', () => { M.form = null; M.asking = null; M.fix = null; M.confirmRe = null; M.confirmPub = null; M.pd = false; if (!/\/materiali\/rivedi/.test(location.hash)) M.vid = null; });
 
   const css = document.createElement('style');
   css.textContent = '.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}'
@@ -359,6 +442,13 @@
     + '.mrm{display:flex;flex-direction:column;gap:8px}.mrm.unsure{border-color:var(--warn)}.mwarn{margin:0;color:var(--warn);font-weight:600}.mrad{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:10px}'
     + '.mup{position:relative;justify-content:center;align-self:flex-start}.mup input{position:absolute;inset:0;opacity:0;cursor:pointer}'
     + '.mform{border-top:1px solid var(--line2);padding-top:10px}'
+    + '.msub{display:flex;gap:6px;margin-bottom:12px;overflow-x:auto}.msub a{flex:none;padding:8px 14px;border-radius:999px;border:1px solid var(--line);color:inherit;font-weight:600;font-size:14px}.msub a[aria-current]{background:var(--accs);color:var(--acci);border-color:transparent}.msub a:hover{text-decoration:none}'
+    + '.mdot{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--warn);color:#fff;font-size:12px;text-align:center}'
+    + '.mcap{background:var(--soft);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px;overflow-wrap:anywhere}.mtag{color:var(--acc);font-weight:600}'
+    + '.mctrl{margin:0;font-size:13.5px;color:var(--ok);background:var(--oks);border-radius:10px;padding:8px 10px}.mdate{font-weight:600;color:var(--acci)}'
+    + '.mcal{display:flex;flex-direction:column;gap:12px}.mweek h2{font-size:16px}.mday{display:flex;flex-direction:column;gap:6px;padding:8px 0;border-top:1px solid var(--line2)}.mday.today .mdl{color:var(--acc)}.mday.full .mdl{color:var(--warn)}.mday.past{opacity:.7}.mdl{font-weight:700;font-size:13.5px}.mempty{margin:0}'
+    + '.mcs{display:grid;grid-template-columns:48px 1fr auto;gap:10px;align-items:center;color:inherit;min-width:0}.mcs:hover{text-decoration:none}.mcs .mct{padding:0}.mth.s{width:48px;aspect-ratio:4/5;border-radius:8px}'
+    + '.mrule{display:flex;flex-direction:column;gap:6px;margin-top:8px;padding:12px;border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere}'
     + '@media (max-width:420px){.mes .btn{font-size:14px}.mgrid{grid-template-columns:repeat(2,1fr)}}';
   document.head.appendChild(css);
 
