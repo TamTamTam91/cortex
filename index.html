@@ -204,7 +204,7 @@ a.prj{color:inherit}a.prj:hover{text-decoration:none;border-color:var(--acc)}
 .gmonths{position:relative;height:18px;border-bottom:1px solid var(--line)}
 .gmonths span{position:absolute;top:0;line-height:16px;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);border-left:1px solid var(--line);padding-left:5px;white-space:nowrap}
 .gt{position:relative;height:24px;border-radius:6px;background:var(--soft)}
-.gb{position:absolute;top:5px;height:14px;border-radius:5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:10.5px;font-weight:700;line-height:14px;color:var(--ink);padding:0 6px}
+.gb{position:absolute;top:5px;height:14px;border-radius:5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:10.5px;font-weight:700;line-height:14px;color:#0F1115;padding:0 6px}
 .gb.open{background:transparent;border:1.5px dashed;line-height:11px;color:var(--muted);font-weight:600}
 .gb.nd{background:var(--card);border:1.5px dashed var(--line);line-height:11px;color:var(--muted);font-weight:600}
 .gms{position:absolute;top:50%;width:9px;height:9px;transform:translate(-50%,-50%) rotate(45deg);background:var(--muted);border:2px solid var(--card);box-sizing:content-box;z-index:2}
@@ -979,7 +979,7 @@ function gantt(id, tp) {
   let b = a + 63; F.concat(D).forEach((r) => [r.Data, r.Fine].forEach((s) => { const d = dayN(s); if (d !== null && d + 7 > b) b = d + 7; })); b = Math.min(b, a + 182);
   const span = b - a; const cl = (d) => Math.max(0, Math.min(span, d - a));
   const P = (d) => (cl(d) / span * 100).toFixed(2) + '%'; const W = (d1, d2) => ((cl(d2) - cl(d1)) / span * 100).toFixed(2) + '%';
-  const c = pcolor(id); const mix = (k) => 'color-mix(in srgb,' + c + ' ' + k + '%,var(--card))';
+  const c = pcolor(id); const mix = (k) => 'color-mix(in srgb,' + c + ' ' + k + '%,#fff)';
   const bar = (cls, d1, d2, tx, st) => (d2 <= a || d1 >= b || d2 <= d1 ? '' : '<span class="gb ' + cls + '" style="left:' + P(d1) + ';width:' + W(d1, d2) + ';' + (st || '') + '"' + (tx ? ' title="' + esc(tx) + '"' : '') + '>' + (tx ? esc(tx) : '') + '</span>');
   const ms = (r) => { const d = dayN(r.Data); if (d < a || d >= b) return ''; const t = gb(r.Data) + ' · ' + r.Cosa;
     return isDoneD(r) ? '<span class="gok" style="left:' + P(d + 0.5) + '" title="' + esc(t + ' · fatto') + '">✓</span>' : '<span class="gms' + (isYou(r) ? ' you' : '') + '" style="left:' + P(d + 0.5) + '" title="' + esc(t) + '"></span>'; };
@@ -1019,7 +1019,7 @@ function dateRow(d) {
 function vPiano(p) {
   const id = p.ID; const pt = T('PUNTO').find((r) => r.Progetto === id) || {}; const tp = tappeOf(id); const sw = stepW(id);
   const news = String(pt.Novita || '').split('\n').map((x) => x.trim()).filter(Boolean);
-  const rows = T('PER_TE').filter((r) => r.Cosa_fare && r.Stato !== 'Tolta' && pidOf(r.Progetto) === id); const c = pcolor(id); const mix = (k) => 'color-mix(in srgb,' + c + ' ' + k + '%,var(--card))';
+  const rows = T('PER_TE').filter((r) => r.Cosa_fare && r.Stato !== 'Tolta' && pidOf(r.Progetto) === id); const c = pcolor(id); const mix = (k) => 'color-mix(in srgb,' + c + ' ' + k + '%,#fff)';
   const cnt = [['Fatte', rows.filter((r) => r.Stato === 'Fatto').length, c], ['Hai risposto', rows.filter((r) => r.Stato === 'Risposto').length, mix(60)], ['Adesso', rows.filter(isNow).length, 'var(--acc)'], ['Più avanti', rows.filter((r) => r.Stato === 'Più avanti').length, mix(30)]];
   const mx = Math.max(1, ...cnt.map((x) => x[1])); const up = upcoming(id).slice(0, 8); const m = S.md[id]; const ai = aiList([id]); const hasG = fasiOf(id).length || daysOf(id).length;
   return '<section class="card"><h2>Siamo qui</h2><p class="punto">' + esc(pt.Frase || 'Giacomo, qui trovi le fasi del progetto e le date vere.') + '</p>' + (sw ? '<p class="sub" style="margin:0;font-size:13.5px">' + esc(sw) + '</p>' : '')
