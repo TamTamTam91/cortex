@@ -459,6 +459,8 @@ const whereW = (w) => (w.startsWith('P:') ? (proj(w.slice(2)) || {}).Nome || w.s
 const whereColor = (r) => { const w = whereOf(r); return w.startsWith('P:') ? pcolor(w.slice(2)) : w === 'VITA_PRIVATA' ? AREA.VITA_PRIVATA[1] : w === 'LAVORO' ? AREA.LAVORO[1] : '#8E8E96'; };
 const waitDays = (r) => (r.Stato === 'Risposto' && !r.Presa_in_carico ? ago(r.Risposta_il) : null);
 const lateAnswers = () => answered().filter((r) => (waitDays(r) ?? 0) > 3);
+/* domande dentro le cose (PROTOCOLLO 1.6, 4/12): S Domanda, T Domanda_il, U Domanda_risolta_il */
+const qOpen = (r) => !!String(r.Domanda || '').trim() && (!r.Domanda_risolta_il || String(r.Domanda_risolta_il) < String(r.Domanda_il || ''));
 function aligned(pid) {
   const rows = T('PER_TE').filter((r) => r.Cosa_fare && r.Stato !== 'Fatto' && r.Stato !== 'Tolta' && pidOf(r.Progetto) === pid);
   if (!rows.length) return { none: true };
@@ -502,13 +504,20 @@ function stepW(pid) { const l = lastStep(pid); return l ? 'Ultimo passo avanti' 
 function links(s) { return String(s || '').split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const i = l.search(/https:\/\//); if (i < 0) return null; return { t: l.slice(0, i).replace(/[:\s·-]+$/, '') || 'Apri', u: l.slice(i).split(/\s/)[0] }; }).filter((x) => x && safeUrl(x.u)); }
 function steps(s) { return String(s || '').split('\n').map((l) => l.replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean); }
 function thing(r, n) {
-  const sub = [r.Progetto, statoW(r), r.Allineato_il || r.Stato === 'Fatto' ? '' : 'da confermare'].filter(Boolean).join(' · ');
+  const sub = [r.Progetto, statoW(r), qOpen(r) ? 'domanda in attesa' : '', r.Allineato_il || r.Stato === 'Fatto' ? '' : 'da confermare'].filter(Boolean).join(' · ');
   return '<button type="button" class="thing" data-open="pt:' + esc(r.ID) + '">' + (n ? '<span class="n1">' + n + '</span>' : '<span class="dot" style="background:' + whereColor(r) + '"></span>') + '<span class="it"><b>' + esc(r.Cosa_fare) + '</b><span>' + esc(sub) + '</span></span><span class="go" aria-hidden="true">›</span></button>';
 }
 function answerBox(r) {
   const o = opts(r); const dis = S.busy ? ' disabled' : '';
   return '<h4>La tua risposta</h4>' + (o.length ? '<div class="opts">' + o.map((x, i) => '<button type="button" data-act="ans-opt" data-id="' + esc(r.ID) + '" data-i="' + i + '"' + dis + '>' + esc(x) + '</button>').join('') + '</div>' : '')
     + '<form class="ans" data-form="ans" data-id="' + esc(r.ID) + '"><label class="field">' + (o.length ? 'Oppure scrivi tu' : 'Scrivi qui la tua risposta') + '<textarea name="a" id="ans-' + esc(r.ID) + '" rows="3"></textarea></label><div class="seg"><button class="btn p"' + dis + '>Invia la risposta</button></div></form>';
+}
+function askBlock(r) {
+  if (!r.Cosa_fare || r.Stato === 'Fatto' || r.Stato === 'Tolta') return '';
+  const dis = S.busy ? ' disabled' : ''; const open = qOpen(r);
+  return (open ? '<div class="note i"><b>La tua domanda' + (r.Domanda_il ? ' ' + esc(giorno(r.Domanda_il)) : '') + ':</b> ' + esc(r.Domanda) + '<br>Chi la legge riscrive questa cosa con quello che manca. Per averla subito tocca «Parla con Claude» e scrivi «rileggi», poi qui tocca «Rileggi».</div>'
+      : (r.Domanda && r.Domanda_risolta_il ? '<p class="sub" style="margin:0">Hai chiesto: «' + esc(r.Domanda) + '». Risposta ' + esc(giorno(r.Domanda_risolta_il)) + ': la trovi nei passi e nella nota qui sopra.</p>' : ''))
+    + '<details><summary class="sub" style="cursor:pointer;min-height:36px;display:flex;align-items:center">' + (open ? 'Vuoi cambiare la domanda?' : 'Ti manca qualcosa? Fai una domanda su questa cosa') + '</summary><form class="ans" data-form="ask" data-id="' + esc(r.ID) + '"><label class="field">La tua domanda<textarea name="q" rows="3"></textarea></label><div class="seg"><button class="btn"' + dis + '>Invia la domanda</button></div></form></details>';
 }
 function detail(r, inline) {
   const st = steps(r.Passi); const ls = links(r.Link); const choice = live(r) && isChoice(r); const w = waitDays(r); const dis = S.busy ? ' disabled' : '';
@@ -519,6 +528,7 @@ function detail(r, inline) {
     + (!r.Allineato_il && r.Stato !== 'Fatto' ? '<p class="sub" style="margin:0"><span class="chip wait">Da confermare</span> Chi guida il progetto non ha ancora ricontrollato questa riga: potrebbe essere cambiata.</p>' : '')
     + (r.Stato === 'Risposto' ? '<div class="note i"><b>Hai risposto' + (r.Risposta_il ? ' ' + esc(giorno(r.Risposta_il)) : '') + ':</b> ' + esc(r.Risposta) + '<br>' + (w > 3 ? 'Aspetta da ' + w + ' giorni che chi guida il progetto la prenda in carico.' : 'Chi guida il progetto la legge alla prossima sessione.') + '</div>' : '')
     + (r.Stato === 'Da approvare' ? '<div class="seg"><button type="button" class="btn p" data-act="approve" data-id="' + esc(r.ID) + '"' + dis + '>Approva</button><button type="button" class="btn" data-act="discard" data-id="' + esc(r.ID) + '"' + dis + '>Scarta</button></div>' : '')
+    + askBlock(r)
     + (choice ? answerBox(r) : '')
     + (live(r) && !choice ? '<details><summary class="sub" style="cursor:pointer;min-height:36px;display:flex;align-items:center">Devi rispondere qualcosa? Scrivilo qui</summary>' + answerBox(r) + '</details>' : '')
     + '<div class="seg">' + (live(r) && !choice ? '<button type="button" class="btn p" data-act="done-pt" data-id="' + esc(r.ID) + '"' + dis + '>Fatto</button>' : '') + (inline ? '' : '<button type="button" class="btn" data-act="close">Chiudi</button>') + '</div>'
@@ -603,6 +613,13 @@ async function answerThing(id, text) {
     const prev = keepOf(r, ['H', 'J', 'K', 'N', 'O']);
     await writeRow(r, { H: 'Risposto', J: txt(today()), K: 'GIACOMO', N: txt(a), O: txt(today()) });
     closeDlg(); S.undo = { id, patch: prev }; toast('Risposta salvata. Chi guida il progetto la legge alla prossima sessione.', false, 'Annulla'); await afterWrite('PER_TE'); });
+}
+async function askThing(id, text) {
+  const q = String(text || '').trim(); if (!q) return;
+  await guard(async () => { const r = await rowNow(id); if (!r.Cosa_fare || r.Stato === 'Fatto' || r.Stato === 'Tolta') throw gone;
+    const prev = { S: txt(r.Domanda), T: txt(r.Domanda_il) };
+    await writeRow(r, { S: txt(q), T: txt(today() + ' ' + hm()) });
+    closeDlg(); S.undo = { id, patch: prev }; toast('Domanda salvata. Per la risposta subito tocca «Parla con Claude» e scrivi «rileggi», poi qui tocca «Rileggi».', false, 'Annulla'); await afterWrite('PER_TE'); });
 }
 async function approveThing(id, ok) {
   await guard(async () => { const r = await rowNow(id); if (r.Stato !== 'Da approvare') throw gone; const prev = keepOf(r, ['H', 'J', 'K']);
@@ -897,6 +914,7 @@ function render() {
 }
 document.addEventListener('submit', (ev) => {
   const f = ev.target; if (f.id === 'f-idea') { ev.preventDefault(); const d = new FormData(f); const t = String(d.get('t') || '').trim(); if (!t) return; saveIdea(f.dataset.id, t, String(d.get('n') || '').trim(), String(d.get('c')), String(d.get('s'))); return; }
+  if (f.dataset.form === 'ask') { ev.preventDefault(); const t = f.querySelector('textarea'); askThing(f.dataset.id, t ? t.value : ''); return; }
   if (f.dataset.form === 'ans') { ev.preventDefault(); const t = f.querySelector('textarea'); answerThing(f.dataset.id, t ? t.value : ''); return; }
   if (f.dataset.form === 'new') { ev.preventDefault(); const t = f.querySelector('#new-title').value.trim(); if (!t) return; newItem(f.dataset.folder, S.newKind || 'doc', t); }
   if (f.dataset.form === 'ren') { ev.preventDefault(); const t = f.querySelector('input').value.trim(); if (!t) return; renameFile(f.dataset.id, f.dataset.folder, t); }
