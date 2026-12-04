@@ -162,6 +162,121 @@ main{padding:18px 14px 28px}h1{font-size:27px}.punto{font-size:17px}.dlg{padding
 .tabbar a[aria-current=page]{color:var(--acci);background:var(--accs)}
 #toast{left:12px;right:12px!important;bottom:76px!important;max-width:none!important}
 main{padding-bottom:96px}.claude-go{right:14px;bottom:calc(74px + env(safe-area-inset-bottom));width:56px;height:56px;min-height:56px;padding:0;justify-content:center}.claude-go span{display:none}}
+/* projects: three sub-pages, Cosa fare · Piano · Link e note (4/12) */
+.ptabs{display:flex;gap:4px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.ptabs a{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;font-weight:600;font-size:15px;color:var(--muted);border-bottom:3px solid transparent;margin-bottom:-1px}
+.ptabs a:hover{text-decoration:none;color:var(--ink)}
+.ptabs a[aria-current=page]{color:var(--ink);border-color:var(--acc);font-weight:800}
+.ptabs a b{font-size:12px;background:var(--acc);color:light-dark(#fff,#0F1115);border-radius:99px;padding:0 8px;line-height:19px}
+.phead{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.phl{display:flex;flex-direction:column;gap:8px;min-width:0}
+.pband{width:14px;height:40px;border-radius:6px;flex:none}
+.hpins{display:flex;flex-wrap:wrap;gap:6px}
+.hpins .btn{min-height:40px;font-size:13.5px;max-width:240px}
+.hpins .btn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dl{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin:0;font-size:14px;color:var(--ink2);line-height:1.45}
+.due{display:inline-flex;font-size:11.5px;font-weight:700;color:var(--warn);background:var(--warns);border-radius:99px;padding:1px 8px;white-space:nowrap;line-height:1.5}
+.cosa{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start}
+.cosa-a,.cosa-b{display:flex;flex-direction:column;gap:18px;min-width:0}
+.cosa-b>.card{flex:none}
+@media(min-width:1100px){.cosa{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}}
+.next{background:var(--card);border:2px solid var(--acc);border-radius:16px;padding:18px 20px;display:flex;flex-direction:column;gap:10px}
+.next.quiet{border-color:var(--line)}
+.nlabel{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--acci)}
+.nlabel span+span{letter-spacing:0;text-transform:none;font-weight:600;color:var(--muted);font-size:13px}
+.nt{margin:0;font-size:21px;font-weight:800;letter-spacing:-.02em;line-height:1.3;color:var(--ink);text-transform:none}
+.next h4{margin:6px 0 0;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.next ol{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:6px;line-height:1.5}
+details.card summary{flex-wrap:wrap;gap:4px 8px}
+.sumsub{font-size:12.5px;font-weight:500;color:var(--muted);margin-left:auto}
+a.prj{color:inherit}a.prj:hover{text-decoration:none;border-color:var(--acc)}
+.prj .pn{display:flex;align-items:center;gap:10px}.prj .pn h3{flex:1}
+.cnt{font-size:12px;font-weight:700;color:var(--acci);background:var(--accs);border-radius:99px;padding:2px 9px;white-space:nowrap}
+.nx{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.nxt{font-size:15.5px;font-weight:600;line-height:1.4}
+.prgo{margin-top:auto;font-size:13.5px;font-weight:600;color:var(--acc)}
+.gwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.gantt{display:flex;flex-direction:column;gap:12px}
+.gantt.wide{min-width:780px}
+.gr{display:flex;flex-direction:column;gap:4px}
+.gl{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:13.5px;line-height:1.3}
+.gl b{font-weight:700}.gl span{color:var(--muted);font-size:12px;white-space:nowrap}
+.gmonths{position:relative;height:18px;border-bottom:1px solid var(--line)}
+.gmonths span{position:absolute;top:0;line-height:16px;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);border-left:1px solid var(--line);padding-left:5px;white-space:nowrap}
+.gt{position:relative;height:24px;border-radius:6px;background:var(--soft)}
+.gb{position:absolute;top:5px;height:14px;border-radius:5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:10.5px;font-weight:700;line-height:14px;color:var(--ink);padding:0 6px}
+.gb.open{background:transparent;border:1.5px dashed;line-height:11px;color:var(--muted);font-weight:600}
+.gb.nd{background:var(--card);border:1.5px dashed var(--line);line-height:11px;color:var(--muted);font-weight:600}
+.gms{position:absolute;top:50%;width:9px;height:9px;transform:translate(-50%,-50%) rotate(45deg);background:var(--muted);border:2px solid var(--card);box-sizing:content-box;z-index:2}
+.gms.you{background:var(--acc)}
+.gok{position:absolute;top:50%;width:16px;height:16px;border-radius:50%;transform:translate(-50%,-50%);background:var(--ok);color:#fff;font-size:10px;font-weight:800;line-height:16px;text-align:center;border:2px solid var(--card);box-sizing:content-box;z-index:2}
+.gtick{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);transform:translateX(-1px);border-radius:2px;z-index:1}
+.gtx{position:absolute;left:8px;top:0;line-height:24px;font-size:12px;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted);align-items:center}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.lg{display:inline-block;width:16px;height:9px;border-radius:3px}.lg.dash{border:1.5px dashed var(--muted)}
+.lgd{display:inline-block;width:8px;height:8px;transform:rotate(45deg);background:var(--muted)}.lgd.you{background:var(--acc)}
+.lgt{display:inline-block;width:2px;height:12px;background:var(--ink);border-radius:1px}
+@media(min-width:900px){.gr{display:grid;grid-template-columns:220px minmax(0,1fr);align-items:center;gap:14px}.gl{flex-direction:column;align-items:flex-start;gap:1px}.gl span{white-space:normal}}
+.dates{display:flex;flex-direction:column}
+.dt{display:flex;gap:12px;align-items:center;padding:9px 4px;border:0;border-top:1px solid var(--line2);width:100%;text-align:left;background:none;color:inherit;border-radius:8px}
+.dates .dt:first-child{border-top:0}
+button.dt:hover{background:var(--soft)}
+.cal{width:46px;flex:none;border:1px solid var(--line);border-radius:9px;overflow:hidden;text-align:center;background:var(--card)}
+.cal small{display:block;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:var(--soft);color:var(--muted);line-height:16px}
+.cal b{display:block;font-size:14px;font-weight:800;line-height:22px}
+.cal.you{border-color:var(--acc)}.cal.you small{background:var(--accs);color:var(--acci)}
+.dtx{display:flex;flex-direction:column;gap:1px;font-size:14.5px;line-height:1.35;flex:1;min-width:0}
+.dtx b{font-weight:600}.dtx span{font-size:12.5px;color:var(--muted)}
+.bars{display:flex;flex-direction:column;gap:8px}
+.bar{display:grid;grid-template-columns:minmax(80px,32%) minmax(0,1fr) auto;align-items:center;gap:10px;font-size:13.5px}
+.bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar i{display:block;height:12px;border-radius:4px;background:var(--acc)}
+.bar b{text-align:right;font-weight:700}
+.pins{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.pin{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
+.pin:hover{text-decoration:none;background:var(--soft)}
+.pin b{display:block;font-size:14px;font-weight:600;line-height:1.25;overflow:hidden;text-overflow:ellipsis}
+.pin small{display:block;font-size:11.5px;color:var(--muted)}
+.pic{width:30px;height:30px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;flex:none;background:var(--accs);color:var(--acci)}
+.lrow{display:flex;gap:10px;align-items:center;padding:8px 2px;border-top:1px solid var(--line2)}
+.list .lrow:first-child{border-top:0}
+.lrow .lt{flex:1;display:flex;flex-direction:column;gap:1px;color:var(--ink);min-width:0}
+.lrow .lt:hover{text-decoration:none}
+.lrow .lt b{font-weight:600;font-size:14.5px;line-height:1.3}.lrow .lt span{font-size:12.5px;color:var(--muted)}
+.pinb{width:44px;height:44px;border:0;background:none;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;color:var(--muted);flex:none;opacity:.45}
+.pinb[aria-pressed=true]{color:var(--acc);opacity:1}
+.pinb:hover{background:var(--soft);opacity:1}
+.blocks{display:flex;flex-direction:column}
+.blk{display:flex;gap:10px;align-items:flex-start;padding:10px 2px;border-top:1px solid var(--line2)}
+.blocks .blk:first-child{border-top:0}
+.bc{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.bh{margin:4px 0 0;font-size:20px}
+.btx{margin:0;white-space:pre-line;line-height:1.55}
+.bul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px;line-height:1.5}
+.bnote{padding:12px 14px;border-radius:12px;white-space:pre-line;line-height:1.5}
+.lkb{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px;color:var(--ink);background:var(--card)}
+.lkb:hover{text-decoration:none;background:var(--soft)}
+.lkb b{display:block;font-size:14px;font-weight:600;line-height:1.3}.lkb small{display:block;font-size:12px;color:var(--muted)}
+.bfig{margin:0;display:flex;flex-direction:column;gap:4px}.bfig img{max-width:100%;border-radius:12px;border:1px solid var(--line)}
+.bsep{border:0;border-top:2px solid var(--line);margin:8px 0;width:100%}
+.tblw{overflow-x:auto}.btab{border-collapse:collapse;font-size:13.5px;min-width:100%}.btab th,.btab td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}.btab th{background:var(--soft);font-weight:700}
+.addb{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 12px;border:1.5px dashed var(--line);border-radius:12px;color:var(--ink2);font-weight:600;font-size:14px;background:transparent;width:100%;text-align:left}
+.addb:hover{background:var(--soft)}
+.btypes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.btype{display:flex;gap:10px;align-items:flex-start;text-align:left;min-height:64px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.btype:hover{background:var(--soft)}
+.btype b{display:block;font-size:14px;line-height:1.25}.btype small{display:block;font-size:12px;color:var(--muted);line-height:1.3}
+.plist .subp{min-height:32px;padding-left:30px;font-size:13.5px}
+.plist .popen{font-weight:700;color:var(--ink)}
+@media(max-width:760px){
+.ptabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;background:var(--soft);border:1px solid var(--line);border-radius:12px}
+.ptabs a{justify-content:center;gap:5px;min-height:44px;padding:0 4px;border:0;margin:0;border-radius:9px;font-size:13.5px;text-align:center;line-height:1.2;white-space:nowrap}
+.ptabs a b{padding:0 6px;font-size:11.5px}
+.ptabs a[aria-current=page]{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.hpins,.pdesc{display:none}.pband{height:30px;width:10px}
+.next{padding:16px}.nt{font-size:19px}
+}
 </style>
 </head>
 <body>
@@ -283,7 +398,7 @@ main{padding-bottom:96px}.claude-go{right:14px;bottom:calc(74px + env(safe-area-
     : /spreadsheetml|text\/csv/.test(mime) ? 'application/vnd.google-apps.spreadsheet' : '');
 
   const tools = {
-    'Google Sheets:get_values': async (i) => (await api('Google Sheets', SHEETS + encodeURIComponent(i.spreadsheetId) + '/values/' + encodeURIComponent(i.range))).json(),
+    'Google Sheets:get_values': async (i) => (await api('Google Sheets', SHEETS + encodeURIComponent(i.spreadsheetId) + '/values/' + encodeURIComponent(i.range) + (i.valueRenderOption ? '?valueRenderOption=' + encodeURIComponent(i.valueRenderOption) : ''))).json(),
     'Google Sheets:update_values': async (i) => (await api('Google Sheets', SHEETS + encodeURIComponent(i.spreadsheetId) + '/values/' + encodeURIComponent(i.range) + '?valueInputOption=USER_ENTERED', {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ range: i.range, majorDimension: 'ROWS', values: i.values }),
     })).json(),
@@ -368,13 +483,13 @@ const LEGGIMI = 'https://docs.google.com/document/d/1c-FTT8k1nrxfkHmSWxznnnlgteZ
 const VITA = '1L212taHOUpcOMFPz-gw-KT5aigN35-R6';
 const LAVORO = '1BaHtvHsjnLJAJK6RziJwIM-HDYzX1ZLO';
 const AREE_VITA = [];
-const TABS = ['PROGETTI', 'IDEE', 'LINK', 'PER_TE', 'PUNTO', 'OGGI', 'DECISIONI', 'REGISTRO_AUTOMAZIONI', 'IMPOSTAZIONI'];
+const TABS = ['PROGETTI', 'IDEE', 'LINK', 'PER_TE', 'PUNTO', 'OGGI', 'DECISIONI', 'REGISTRO_AUTOMAZIONI', 'IMPOSTAZIONI', 'DATE', 'BLOCCHI'];
 const AREA = { LAVORO: ['Lavoro', '#2D5BD3'], PROGETTI: ['Progetti', '#6D4AFF'], VITA_PRIVATA: ['Vita privata', '#C0265E'] };
 const COLS = [['IN_ARRIVO', 'Nuove', 'light-dark(#FFF7E6,#2A2312)'], ['DA_SVILUPPARE', 'Da sviluppare', 'var(--accs)'], ['PROGETTO', 'Diventate progetti', 'var(--oks)'], ['ARCHIVIATA', 'Archiviate', 'var(--soft)']];
 const ALIAS = { cortex: 'SB', 'lean lab': 'LL', 'lean-up': 'LL', 'balæn': 'NH', balaen: 'NH' };
 const STW = { in_corso: 'in corso', in_revisione: 'da rivedere', da_avviare: 'da iniziare', pianificate: 'in programma', backlog: 'in lista', bloccate: 'ferma', altro: '' };
 const MAX_NOW = 7;
-const S = { mcp: null, readMs: 0, tmod: {}, tab: {}, err: {}, md: {}, files: {}, fname: {}, fparent: {}, ui: { f: 'TUTTO', ai: false, fi: 'TUTTE', aiMore: 40, ord: false, q: '' }, busy: false, dlg: null, del: false, newKind: null, adding: false, ren: null, delF: null, undo: null };
+const S = { mcp: null, readMs: 0, tmod: {}, tab: {}, err: {}, md: {}, files: {}, fname: {}, fparent: {}, ui: { f: 'TUTTO', ai: false, fi: 'TUTTE', aiMore: 40, ord: false, q: '', gwide: false }, busy: false, dlg: null, del: false, newKind: null, adding: false, ren: null, delF: null, undo: null, bdata: {}, btype: null, offL: null };
 S.fname[VITA] = 'Vita privata'; S.fname[LAVORO] = 'Lavoro';
 AREE_VITA.forEach((a) => { S.fname[a.id] = a.k; S.fparent[a.id] = VITA; });
 
@@ -503,9 +618,10 @@ async function loadTmod() {
 function stepW(pid) { const l = lastStep(pid); return l ? 'Ultimo passo avanti' + (l.d ? ' ' + giorno(l.d) : '') + (l.t ? ': ' + l.t : '') : ''; }
 function links(s) { return String(s || '').split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const i = l.search(/https:\/\//); if (i < 0) return null; return { t: l.slice(0, i).replace(/[:\s·-]+$/, '') || 'Apri', u: l.slice(i).split(/\s/)[0] }; }).filter((x) => x && safeUrl(x.u)); }
 function steps(s) { return String(s || '').split('\n').map((l) => l.replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean); }
-function thing(r, n) {
-  const sub = [r.Progetto, statoW(r), qOpen(r) ? 'domanda in attesa' : '', r.Allineato_il || r.Stato === 'Fatto' ? '' : 'da confermare'].filter(Boolean).join(' · ');
-  return '<button type="button" class="thing" data-open="pt:' + esc(r.ID) + '">' + (n ? '<span class="n1">' + n + '</span>' : '<span class="dot" style="background:' + whereColor(r) + '"></span>') + '<span class="it"><b>' + esc(r.Cosa_fare) + '</b><span>' + esc(sub) + '</span></span><span class="go" aria-hidden="true">›</span></button>';
+function thing(r, n, o) {
+  const sub = [o && o.noProj ? '' : r.Progetto, statoW(r), qOpen(r) ? 'domanda in attesa' : '', r.Allineato_il || r.Stato === 'Fatto' ? '' : 'da confermare'].filter(Boolean).join(' · ');
+  const du = o && o.noProj ? dueOf(r) : null;
+  return '<button type="button" class="thing" data-open="pt:' + esc(r.ID) + '">' + (n ? '<span class="n1">' + n + '</span>' : '<span class="dot" style="background:' + whereColor(r) + '"></span>') + '<span class="it"><b>' + esc(r.Cosa_fare) + '</b><span>' + esc(sub) + (du ? ' <span class="due">entro ' + esc(gb(du.Data)) + '</span>' : '') + '</span></span><span class="go" aria-hidden="true">›</span></button>';
 }
 function answerBox(r) {
   const o = opts(r); const dis = S.busy ? ' disabled' : '';
@@ -708,9 +824,9 @@ function drawDlg() {
   const b = document.getElementById('dlg-body'); const ae = document.activeElement && b.contains(document.activeElement) ? document.activeElement : null;
   const fi = b.querySelector('#f-idea');
   if (k === 'idea' && fi && fi.dataset.id === id) { b.querySelectorAll('button').forEach((x) => { x.disabled = S.busy; }); const del = b.querySelector('[data-act=del-idea]'); if (del) del.textContent = S.del ? 'Sicuro? Tocca ancora' : 'Elimina'; return; }
-  const typed = [...b.querySelectorAll('textarea')].map((t) => [t.id, t.value, t.closest('details') ? t.closest('details').open : null]);
-  b.innerHTML = k === 'pt' ? dlgThing(id) : k === 'idea' ? dlgIdea(id) : '';
-  typed.forEach(([tid, val, open]) => { const t = tid && document.getElementById(tid); if (t && b.contains(t)) { t.value = val; if (open && t.closest('details')) t.closest('details').open = true; } });
+  const typed = [...b.querySelectorAll('textarea, input[id], select[id]')].map((t) => [t.id, t.type === 'checkbox' ? t.checked : t.value, t.closest('details') ? t.closest('details').open : null, t.type === 'checkbox']);
+  b.innerHTML = k === 'pt' ? dlgThing(id) : k === 'idea' ? dlgIdea(id) : k === 'blk' ? dlgBlock(id) : k === 'blknew' ? dlgBlockNew(id) : k === 'lnknew' ? dlgLinkNew(id) : '';
+  typed.forEach(([tid, val, open, chk]) => { const t = tid && document.getElementById(tid); if (t && b.contains(t)) { if (chk) t.checked = val; else t.value = val; if (open && t.closest('details')) t.closest('details').open = true; } });
   if (ae && ae.id) { const n = document.getElementById(ae.id); if (n && b.contains(n)) n.focus(); }
 }
 const xBtn = '<button type="button" class="btn" data-act="close" aria-label="Chiudi">✕</button>';
@@ -790,41 +906,277 @@ function vCose() {
     + (ids.length ? '<label class="tog"><input type="checkbox" data-ui-chk="ai"' + (u.ai ? ' checked' : '') + '> Mostra anche il lavoro degli assistenti, dove tu non servi</label>' : '')
     + (u.ai && ids.length ? '<section class="card"><h2>Lavoro degli assistenti · ' + ai.length + '</h2>' + (aiLoading ? '<p class="empty"><span class="ld"></span> Leggo le liste dei progetti…</p>' : '') + ids.map((id) => (S.md[id] && S.md[id].err ? '<div class="note w">' + esc((proj(id) || {}).Nome + ': ' + S.md[id].err) + '</div>' : '')).join('') + aiRows(ai) + '</section>' : '');
 }
+/* ---------- projects: three sub-pages (4/12 sera, DEC-20261204-1604-CL) ----------
+   «Cosa fare» opens first: the next step, complete, then the queue. «Piano»: where we are, phases on a time line
+   (DATE: FASE rows give a phase its dates, DATA rows are deadlines or periods inside it), next dates, progress.
+   «Link e note»: pinned links (LINK › Fissato = SI), all links, Giacomo's own page (BLOCCHI). */
+const PSUB = [['', 'Cosa fare'], ['piano', 'Piano'], ['link', 'Link e note']];
+const GGs = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
+const MMs = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
+function gb(s) { const d = dayN(s); if (d === null) return ''; const t = dayN(today()); if (d === t) return 'oggi'; if (d === t + 1) return 'domani'; const x = new Date(d * 86400000); return GGs[x.getUTCDay()] + ' ' + x.getUTCDate() + '/' + (x.getUTCMonth() + 1); }
+const keyN = (s) => String(s || '').trim().toLowerCase();
+const datesOf = (pid) => T('DATE').filter((r) => r.ID && pidOf(r.Progetto) === pid);
+const fasiOf = (pid) => datesOf(pid).filter((r) => String(r.Tipo).trim().toUpperCase() === 'FASE');
+const daysOf = (pid) => datesOf(pid).filter((r) => String(r.Tipo).trim().toUpperCase() !== 'FASE' && dayN(r.Data) !== null);
+const isYou = (r) => /^tu\b/i.test(String(r.Chi || '').trim());
+const isDoneD = (r) => /^s[iì]/i.test(String(r.Fatto || '').trim());
+function upcoming(pid) { const t = dayN(today()); return daysOf(pid).filter((r) => !isDoneD(r) && (dayN(r.Fine) ?? dayN(r.Data)) >= t).sort((a, b) => dayN(a.Data) - dayN(b.Data)); }
+function dueOf(r) { if (!r || !r.ID) return null; const pid = pidOf(r.Progetto); return pid ? upcoming(pid).find((d) => isYou(d) && String(d.Riga_PER_TE || '').trim() === r.ID) || null : null; }
+const tappeOf = (pid) => String((T('PUNTO').find((r) => r.Progetto === pid) || {}).Tappe || '').split('\n').map((l) => l.split('|').map((x) => x.trim())).filter((x) => x[0]);
+const linksOf = (pid) => T('LINK').filter((l) => l.ID && pidOf(l.Progetto) === pid && l.Attuale !== 'NO' && safeUrl(l.URL));
+const isPinned = (l) => String(l.Fissato || '').trim().toUpperCase() === 'SI';
+const nowOf = (pid) => perTe().filter((r) => pidOf(r.Progetto) === pid).filter(isNow);
+const SVG = (p, s) => '<svg width="' + (s || 16) + '" height="' + (s || 16) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
+const IC = {
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  doc: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 13h6M10 17h6"/>',
+  sheet: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 4v16"/>',
+  page: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  pin: '<path d="M12 17v4"/><path d="M8 3h8l-1 6 3 4H6l3-4z"/>',
+  image: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M21 16l-5-5-8 8"/>',
+  chart: '<path d="M5 20V11M12 20V5M19 20v-6"/>',
+  text: '<path d="M5 6h14M5 12h14M5 18h9"/>',
+  heading: '<path d="M6 4v16M18 4v16M6 12h12"/>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
+  note: '<path d="M4 5h16v11H9l-5 4z"/>',
+  table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10M15 10v10"/>',
+  line: '<path d="M4 12h16"/>',
+};
+function lkKind(u) { u = String(u || ''); return /drive\.google\.com\/drive\/(u\/\d+\/)?folders/.test(u) ? 'folder' : /docs\.google\.com\/spreadsheets/.test(u) ? 'sheet' : /docs\.google\.com\/(document|presentation)|drive\.google\.com\/file/.test(u) ? 'doc' : /claude\.ai\/artifact|\.site\b|github\.io/.test(u) ? 'page' : 'link'; }
+const KIND_W = { folder: 'cartella', sheet: 'foglio', doc: 'documento', page: 'pagina', link: 'link' };
+const short = (t) => { let s = String(t || '').trim(); const m = s.match(/^([^·|]{1,14})\s[·|]\s(.+)$/); if (m) s = m[2]; return s.length > 34 ? s.slice(0, 32).trim() + '…' : s; };
+const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
+
+function projHead(p, sub) {
+  const id = p.ID; const n = nowOf(id).length;
+  const pins = (safeUrl(p.Cartella_URL) ? [{ t: 'Cartella', u: p.Cartella_URL, k: 'folder' }] : []).concat(linksOf(id).filter(isPinned).map((l) => ({ t: short(l.Titolo), u: l.URL, k: lkKind(l.URL) }))).slice(0, 5);
+  return '<p class="crumbs" style="margin:0"><a href="#progetti">Progetti</a> › ' + esc(p.Nome) + '</p>'
+    + '<header class="phead"><div class="phl"><div style="display:flex;gap:12px;align-items:center"><span class="pband" style="background:' + pcolor(id) + '"></span><h1>' + esc(p.Nome) + '</h1></div>'
+    + (p.Descrizione ? '<p class="sub pdesc" style="margin:0;font-size:16px">' + esc(p.Descrizione) + '</p>' : '') + pariHtml(id) + '</div>'
+    + (pins.length ? '<nav class="hpins" aria-label="Link fissati">' + pins.map((x) => '<a class="btn" href="' + esc(x.u) + '" target="_blank" rel="noopener">' + SVG(IC[x.k], 15) + '<span>' + esc(x.t) + '</span></a>').join('') + '</nav>' : '') + '</header>'
+    + '<nav class="ptabs" aria-label="Pagine del progetto">' + PSUB.map(([k, l]) => '<a href="#p-' + esc(id) + (k ? '/' + k : '') + '"' + (sub === k ? ' aria-current="page"' : '') + '>' + l + (k === '' && n ? ' <b>' + n + '</b>' : '') + '</a>').join('') + '</nav>';
+}
+
+function vCosa(p) {
+  const id = p.ID; const mine = perTe().filter((r) => pidOf(r.Progetto) === id); const now = mine.filter(isNow); const later = mine.filter((r) => !isNow(r)); const ans = answered().filter((r) => pidOf(r.Progetto) === id);
+  const fd = upcoming(id).find(isYou); const pos = fd ? now.findIndex((r) => r.ID === String(fd.Riga_PER_TE || '').trim()) + 1 : 0;
+  const dl = fd ? '<p class="dl"><span class="due">Prima scadenza</span><span>' + esc(gb(fd.Data) + ' · ' + fd.Cosa) + (pos > 1 ? ': è la n. ' + pos + ' della fila' : pos === 1 ? ': è il prossimo passo' : '') + '.</span></p>' : '';
+  const first = now[0]; const du = first ? dueOf(first) : null;
+  const next = first
+    ? '<section class="next" aria-label="Il prossimo passo"><div class="nlabel"><span>Il prossimo passo</span><span>1 di ' + now.length + '</span></div><h2 class="nt">' + esc(first.Cosa_fare) + '</h2>' + (du ? '<span class="due" style="align-self:flex-start">entro ' + esc(gb(du.Data)) + '</span>' : '') + detail(first, true) + '</section>'
+    : '<section class="next quiet" aria-label="Il prossimo passo"><div class="nlabel"><span>Il prossimo passo</span></div><p class="punto">' + (ans.length ? 'Giacomo, qui adesso non devi fare niente: le tue risposte sono arrivate e chi guida il progetto le prende in carico.' : 'Giacomo, qui adesso non devi fare niente: gli assistenti vanno avanti da soli. Ti avviso io quando tocca a te.') + '</p><a href="#p-' + esc(id) + '/piano" style="font-weight:600">Guarda il piano ›</a></section>';
+  const queue = now.length > 1 ? '<section class="card"><div class="ch"><h2>Poi, in quest’ordine</h2><span class="sub">' + (now.length - 1) + '</span></div><div class="list">' + now.slice(1).map((r, i) => thing(r, i + 2, { noProj: true })).join('') + '</div></section>' : '';
+  const folds = (ans.length ? '<details class="card"><summary>Hai risposto · ' + ans.length + '<span class="sumsub">Le prende in carico chi guida il progetto</span></summary><div class="list">' + ans.map((r) => thing(r, 0, { noProj: true })).join('') + '</div></details>' : '')
+    + (later.length ? '<details class="card"><summary>Più avanti · ' + later.length + '<span class="sumsub">Non ti servono adesso</span></summary><div class="list">' + later.map((r) => thing(r, 0, { noProj: true })).join('') + '</div></details>' : '');
+  return errNote('PER_TE') + dl + '<div class="cosa"><div class="cosa-a">' + next + '</div>' + (queue || folds ? '<div class="cosa-b">' + queue + folds + '</div>' : '') + '</div>';
+}
+
+function gantt(id, tp) {
+  const F = fasiOf(id); const D = daysOf(id);
+  if (!F.length && !D.length) return '<p class="empty">Per questo progetto non ci sono ancora date vere. Quando la guida le propone e tu le approvi, qui vedi le fasi su una linea del tempo.</p>';
+  const t0 = dayN(today()); const a = t0 - ((new Date(t0 * 86400000).getUTCDay() + 6) % 7);
+  let b = a + 63; F.concat(D).forEach((r) => [r.Data, r.Fine].forEach((s) => { const d = dayN(s); if (d !== null && d + 7 > b) b = d + 7; })); b = Math.min(b, a + 182);
+  const span = b - a; const cl = (d) => Math.max(0, Math.min(span, d - a));
+  const P = (d) => (cl(d) / span * 100).toFixed(2) + '%'; const W = (d1, d2) => ((cl(d2) - cl(d1)) / span * 100).toFixed(2) + '%';
+  const c = pcolor(id); const mix = (k) => 'color-mix(in srgb,' + c + ' ' + k + '%,var(--card))';
+  const bar = (cls, d1, d2, tx, st) => (d2 <= a || d1 >= b || d2 <= d1 ? '' : '<span class="gb ' + cls + '" style="left:' + P(d1) + ';width:' + W(d1, d2) + ';' + (st || '') + '"' + (tx ? ' title="' + esc(tx) + '"' : '') + '>' + (tx ? esc(tx) : '') + '</span>');
+  const ms = (r) => { const d = dayN(r.Data); if (d < a || d >= b) return ''; const t = gb(r.Data) + ' · ' + r.Cosa;
+    return isDoneD(r) ? '<span class="gok" style="left:' + P(d + 0.5) + '" title="' + esc(t + ' · fatto') + '">✓</span>' : '<span class="gms' + (isYou(r) ? ' you' : '') + '" style="left:' + P(d + 0.5) + '" title="' + esc(t) + '"></span>'; };
+  const tick = '<span class="gtick" style="left:' + P(t0 + 0.5) + '"></span>';
+  let mh = ''; for (let d = a; d < b; d++) { const x = new Date(d * 86400000); const soon = [1, 2, 3, 4, 5, 6].some((k) => new Date((d + k) * 86400000).getUTCDate() === 1);
+    if ((d === a && !soon) || x.getUTCDate() === 1) mh += '<span style="left:' + P(d) + '">' + MMs[x.getUTCMonth()] + (x.getUTCMonth() === 0 ? ' ' + x.getUTCFullYear() : '') + '</span>'; }
+  const names = tp.map((x) => x[0]); F.forEach((f) => { if (f.Fase && !names.some((n) => keyN(n) === keyN(f.Fase))) names.push(f.Fase); });
+  const rows = names.map((n) => {
+    const st = keyN((tp.find((x) => keyN(x[0]) === keyN(n)) || [])[1] || 'adesso');
+    const f = F.find((x) => keyN(x.Fase) === keyN(n)); const s = f ? dayN(f.Data) : null; const e = f ? dayN(f.Fine) : null;
+    const ds = D.filter((x) => keyN(x.Fase) === keyN(n)); let tr = '';
+    if (st === 'fatto') tr += s !== null || e !== null ? bar('', s ?? a, (e ?? t0) + 1, '', 'background:' + c) : '<span class="gtx">fatto</span>';
+    else if (st === 'dopo' && s === null && e === null) tr += ds.length ? '' : bar('nd', t0 + 0.5, a + span * 0.7, 'senza data');
+    else {
+      const s0 = s ?? a;
+      if (st !== 'dopo' && s0 < t0 + 0.5) tr += bar('', s0, t0 + 0.5, '', 'background:' + c);
+      const from = Math.max(s0, t0 + 0.5);
+      if (e !== null) tr += bar('plan', from, e + 1, '', 'background:' + mix(35));
+      else tr += bar('open', from, b, 'fine senza data', 'border-color:' + mix(65));
+    }
+    ds.filter((x) => dayN(x.Fine) !== null).forEach((x) => { tr += bar('mid', dayN(x.Data), dayN(x.Fine) + 1, x.Cosa, 'background:' + mix(70)); });
+    ds.filter((x) => dayN(x.Fine) === null).forEach((x) => { tr += ms(x); });
+    const nx = ds.filter((x) => isYou(x) && !isDoneD(x) && dayN(x.Data) >= t0).sort((x, y) => dayN(x.Data) - dayN(y.Data))[0];
+    const lab = (st === 'fatto' ? 'Fatto' : st === 'dopo' ? 'Dopo' : 'Adesso') + (nx ? ' · per te ' + gb(nx.Data) : st !== 'fatto' && s === null && e === null && !ds.length ? ' · senza data' : '');
+    return '<div class="gr"><div class="gl"><b>' + esc(n) + '</b><span>' + esc(lab) + '</span></div><div class="gt">' + tr + tick + '</div></div>';
+  });
+  const other = D.filter((x) => !names.some((n) => keyN(n) === keyN(x.Fase)));
+  if (other.length) rows.push('<div class="gr"><div class="gl"><b>Altre date</b><span></span></div><div class="gt">' + other.map((x) => (dayN(x.Fine) !== null ? bar('mid', dayN(x.Data), dayN(x.Fine) + 1, x.Cosa, 'background:' + mix(70)) : ms(x))).join('') + tick + '</div></div>');
+  const legend = '<div class="legend"><span><i class="lg" style="background:' + c + '"></i>fatto finora</span><span><i class="lg" style="background:' + mix(35) + '"></i>previsto</span><span><i class="lg dash"></i>senza data</span><span><i class="lgd you"></i>tocca a te</span><span><i class="lgd"></i>assistenti</span><span><i class="lgt"></i>oggi</span></div>';
+  return '<div class="gwrap"><div class="gantt' + (S.ui.gwide ? ' wide' : '') + '" role="img" aria-label="Linea del tempo delle fasi di ' + esc((proj(id) || {}).Nome || '') + ': le date sono elencate sotto, in «Prossime date»."><div class="gr gh"><span></span><div class="gmonths">' + mh + '</div></div>' + rows.join('') + '</div></div>' + legend;
+}
+function dateRow(d) {
+  const x = new Date(dayN(d.Data) * 86400000); const pr = T('PER_TE').find((r) => r.ID && r.ID === String(d.Riga_PER_TE || '').trim() && r.Stato !== 'Tolta');
+  const inner = '<span class="cal' + (isYou(d) ? ' you' : '') + '"><small>' + GGs[x.getUTCDay()] + '</small><b>' + x.getUTCDate() + '/' + (x.getUTCMonth() + 1) + '</b></span><span class="dtx"><b>' + esc(d.Cosa) + (dayN(d.Fine) !== null ? ', fino a ' + esc(gb(d.Fine)) : '') + '</b><span>' + esc([isYou(d) ? 'Tocca a te' : 'Assistenti', d.Fase].filter(Boolean).join(' · ')) + '</span></span>';
+  return pr ? '<button type="button" class="dt" data-open="pt:' + esc(pr.ID) + '">' + inner + '<span class="go" aria-hidden="true">›</span></button>' : '<div class="dt">' + inner + '</div>';
+}
+function vPiano(p) {
+  const id = p.ID; const pt = T('PUNTO').find((r) => r.Progetto === id) || {}; const tp = tappeOf(id); const sw = stepW(id);
+  const news = String(pt.Novita || '').split('\n').map((x) => x.trim()).filter(Boolean);
+  const rows = T('PER_TE').filter((r) => r.Cosa_fare && r.Stato !== 'Tolta' && pidOf(r.Progetto) === id); const c = pcolor(id); const mix = (k) => 'color-mix(in srgb,' + c + ' ' + k + '%,var(--card))';
+  const cnt = [['Fatte', rows.filter((r) => r.Stato === 'Fatto').length, c], ['Hai risposto', rows.filter((r) => r.Stato === 'Risposto').length, mix(60)], ['Adesso', rows.filter(isNow).length, 'var(--acc)'], ['Più avanti', rows.filter((r) => r.Stato === 'Più avanti').length, mix(30)]];
+  const mx = Math.max(1, ...cnt.map((x) => x[1])); const up = upcoming(id).slice(0, 8); const m = S.md[id]; const ai = aiList([id]); const hasG = fasiOf(id).length || daysOf(id).length;
+  return '<section class="card"><h2>Siamo qui</h2><p class="punto">' + esc(pt.Frase || 'Giacomo, qui trovi le fasi del progetto e le date vere.') + '</p>' + (sw ? '<p class="sub" style="margin:0;font-size:13.5px">' + esc(sw) + '</p>' : '')
+    + (tp.length ? '<div class="tappe">' + tp.map(([n, st, nt]) => '<div class="tp ' + esc(st || 'dopo') + '"><i></i><div><b>' + esc(n) + '</b><span>' + esc([st === 'fatto' ? 'Fatto' : st === 'adesso' ? 'Adesso' : 'Dopo', nt].filter(Boolean).join(' · ')) + '</span></div></div>').join('') + '</div>' : '') + '</section>'
+    + '<section class="card"><div class="ch" style="align-items:center"><h2>Linea del tempo</h2>' + (hasG ? '<button type="button" class="linkbtn" data-act="gwide" style="font-size:13px">' + (S.ui.gwide ? 'Rimpicciolisci' : 'Ingrandisci') + '</button>' : '') + '</div>' + errNote('DATE') + gantt(id, tp) + '</section>'
+    + (hasG ? '<section class="card"><h2>Prossime date</h2>' + (up.length ? '<div class="dates">' + up.map(dateRow).join('') + '</div>' : '<p class="empty">Nessuna data in arrivo.</p>') + '</section>' : '')
+    + '<div class="row"><section class="card"><h2>Le tue cose, a che punto sono</h2><div class="bars" role="img" aria-label="' + esc(cnt.map((x) => x[0] + ' ' + x[1]).join(', ')) + '">' + cnt.map(([l, v, col]) => '<div class="bar"><span>' + l + '</span><i style="width:' + Math.max(2, v / mx * 100).toFixed(1) + '%;background:' + col + '"></i><b>' + v + '</b></div>').join('') + '</div></section>'
+    + (news.length ? '<section class="card"><h2>Cosa è successo</h2><ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px;color:var(--ink2)">' + news.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></section>' : '') + '</div>'
+    + '<details class="card" data-ai="' + esc(id) + '"' + (m ? ' open' : '') + '><summary>Cosa fanno gli assistenti' + (m && m.tasks ? ' · ' + ai.length : '') + '</summary>' + (!m ? '<p class="empty">Aprilo per leggere la lista.</p>' : m.loading ? '<p class="empty"><span class="ld"></span> Leggo la lista del progetto…</p>' : m.err ? '<div class="note w">' + esc(m.err) + '</div>' : aiRows(ai)) + '</details>';
+}
+
+/* Giacomo's page: blocks in BLOCCHI (ID, Progetto, Ordine, Tipo, Testo, URL, Intervallo, Colore, Stato, Creato_il, Aggiornato_il, Aggiornato_da) */
+const BT = { TESTO: ['Testo', 'text', 'Scrivi quello che vuoi'], TITOLO: ['Titolo', 'heading', 'Per dividere la pagina'], ELENCO: ['Elenco', 'list', 'Punti in fila, uno per riga'], NOTA: ['Nota colorata', 'note', 'Per non perdere di vista una cosa'],
+  LINK: ['Link', 'link', 'Un indirizzo da tenere qui'], FILE: ['File di Drive', 'doc', 'Un file del progetto'], IMMAGINE: ['Immagine', 'image', 'Da un indirizzo https'], GRAFICO: ['Grafico', 'chart', 'Barre da un foglio Google'],
+  TABELLA: ['Tabella', 'table', 'Un pezzo di un foglio Google'], SEPARATORE: ['Separatore', 'line', 'Una riga per staccare'] };
+const NOTE_C = { GIALLO: ['Giallo', 'light-dark(#FFF4C2,#3A3214)'], VERDE: ['Verde', 'light-dark(#E2F3EC,#14281F)'], BLU: ['Blu', 'light-dark(#E8EEFC,#1B2440)'], ROSA: ['Rosa', 'light-dark(#FCE7F0,#3A1A28)'], GRIGIO: ['Grigio', 'var(--soft)'] };
+const btype = (b) => { const t = String(b.Tipo || '').trim().toUpperCase(); return BT[t] ? t : 'TESTO'; };
+const blocksOf = (pid) => T('BLOCCHI').filter((b) => b.ID && pidOf(b.Progetto) === pid && String(b.Stato || '').trim().toUpperCase() !== 'ARCHIVIATO').sort(byOrd);
+const sheetId = (u) => { const m = String(u || '').match(/\/spreadsheets\/d\/([A-Za-z0-9_-]+)/); return m ? m[1] : ''; };
+async function loadBlock(k, sid, range) {
+  if (S.bdata[k]) return; S.bdata[k] = { loading: true };
+  try { const p = await call('Google Sheets', 'get_values', { spreadsheetId: sid, range: String(range || '').trim() || 'A1:H30', valueRenderOption: 'UNFORMATTED_VALUE' }); S.bdata[k] = { rows: ((p && p.values) || []).map((r) => r.map((x) => (x === null || x === undefined ? '' : x))) }; }
+  catch (e) { S.bdata[k] = { err: 'Non riesco a leggere questo foglio. ' + errText(e) }; }
+  render();
+}
+function sheetBlock(b, t) {
+  const head = b.Testo ? '<b style="font-size:15px">' + esc(b.Testo) + '</b>' : '';
+  const sid = sheetId(b.URL); if (!sid) return head + '<p class="empty">Serve l’indirizzo di un foglio Google.</p>';
+  const k = b.ID + '|' + b.URL + '|' + b.Intervallo; const d = S.bdata[k];
+  if (!d) setTimeout(() => loadBlock(k, sid, b.Intervallo), 0);
+  if (!d || d.loading) return head + '<p class="empty"><span class="ld"></span> Leggo il foglio…</p>';
+  if (d.err) return head + '<div class="note w">' + esc(d.err) + '</div>';
+  const rows = d.rows || []; if (!rows.length) return head + '<p class="empty">Il pezzo di foglio scelto è vuoto.</p>';
+  if (t === 'TABELLA') return head + '<div class="tblw"><table class="btab">' + rows.slice(0, 30).map((r, i) => '<tr>' + r.slice(0, 8).map((x) => (i === 0 ? '<th scope="col">' : '<td>') + esc(x) + (i === 0 ? '</th>' : '</td>')).join('') + '</tr>').join('') + '</table></div>';
+  const pts = rows.map((r) => [String(r[0] ?? '').trim(), typeof r[1] === 'number' ? r[1] : num(r[1])]).filter((x) => x[0] && x[1] !== null).slice(0, 14);
+  if (!pts.length) return head + '<p class="empty">Nella seconda colonna del pezzo scelto non trovo numeri.</p>';
+  const mx = Math.max(...pts.map((x) => Math.abs(x[1]))) || 1; const fmt = (v) => new Intl.NumberFormat('it-IT', { maximumFractionDigits: 2 }).format(v);
+  return head + '<div class="bars" role="img" aria-label="' + esc(pts.map((x) => x[0] + ' ' + fmt(x[1])).join(', ')) + '">' + pts.map((x) => '<div class="bar"><span>' + esc(x[0]) + '</span><i style="width:' + Math.max(2, Math.abs(x[1]) / mx * 100).toFixed(1) + '%;background:' + pcolor(pidOf(b.Progetto)) + '"></i><b>' + esc(fmt(x[1])) + '</b></div>').join('') + '</div>';
+}
+function block(b) {
+  const t = btype(b); const u = safeUrl(b.URL); let body;
+  if (t === 'TITOLO') body = '<h3 class="bh">' + esc(b.Testo) + '</h3>';
+  else if (t === 'ELENCO') body = '<ul class="bul">' + String(b.Testo || '').split('\n').map((x) => x.replace(/^\s*[-•*]\s*/, '').trim()).filter(Boolean).map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>';
+  else if (t === 'NOTA') body = '<div class="bnote" style="background:' + (NOTE_C[String(b.Colore || '').trim().toUpperCase()] || NOTE_C.GIALLO)[1] + '">' + esc(b.Testo) + '</div>';
+  else if (t === 'LINK' || t === 'FILE') body = u ? '<a class="lkb" href="' + esc(u) + '" target="_blank" rel="noopener"><span class="pic">' + SVG(IC[t === 'FILE' ? 'doc' : lkKind(u)], 16) + '</span><span><b>' + esc(b.Testo || host(u)) + ' ↗</b><small>' + esc(host(u)) + '</small></span></a>' : '<p class="empty">Manca l’indirizzo.</p>';
+  else if (t === 'IMMAGINE') body = !u ? '<p class="empty">Manca l’indirizzo.</p>' : /(drive|docs)\.google\.com/.test(u) ? '<a class="lkb" href="' + esc(u) + '" target="_blank" rel="noopener"><span class="pic">' + SVG(IC.image, 16) + '</span><span><b>' + esc(b.Testo || 'Immagine') + ' ↗</b><small>Si apre in Drive</small></span></a>'
+    : '<figure class="bfig"><img src="' + esc(u) + '" alt="' + esc(b.Testo || 'Immagine') + '" loading="lazy" referrerpolicy="no-referrer">' + (b.Testo ? '<figcaption class="sub" style="font-size:13px">' + esc(b.Testo) + '</figcaption>' : '') + '</figure>';
+  else if (t === 'GRAFICO' || t === 'TABELLA') body = sheetBlock(b, t);
+  else if (t === 'SEPARATORE') body = '<hr class="bsep">';
+  else body = '<p class="btx">' + esc(b.Testo) + '</p>';
+  return '<div class="blk"><div class="bc">' + body + '</div><button type="button" class="mini" data-open="blk:' + esc(b.ID) + '" aria-label="Modifica il blocco ' + esc(BT[t][0]) + '">Modifica</button></div>';
+}
+function vLink(p) {
+  const id = p.ID; const all = linksOf(id); const pins = all.filter(isPinned); const dis = S.busy ? ' disabled' : ''; const bs = blocksOf(id);
+  const tile = (t, u, k, n) => '<a class="pin" href="' + esc(u) + '" target="_blank" rel="noopener"><span class="pic">' + SVG(IC[k], 16) + '</span><span style="min-width:0"><b>' + esc(t) + '</b><small>' + esc(n) + '</small></span></a>';
+  const tiles = (safeUrl(p.Cartella_URL) ? tile('Cartella del progetto', p.Cartella_URL, 'folder', 'Drive') : '') + pins.map((l) => tile(short(l.Titolo), l.URL, lkKind(l.URL), KIND_W[lkKind(l.URL)])).join('');
+  const row = (l) => '<div class="lrow"><span class="pic">' + SVG(IC[lkKind(l.URL)], 16) + '</span><a class="lt" href="' + esc(l.URL) + '" target="_blank" rel="noopener"><b>' + esc(l.Titolo) + ' ↗</b>' + (l.Note ? '<span>' + esc(l.Note) + '</span>' : '') + '</a>'
+    + '<button type="button" class="pinb" data-act="lnk-pin" data-id="' + esc(l.ID) + '" aria-pressed="' + isPinned(l) + '" aria-label="' + (isPinned(l) ? 'Togli dai fissati: ' : 'Fissa in alto: ') + esc(l.Titolo) + '"' + dis + '>' + SVG(IC.pin, 18) + '</button>'
+    + '<button type="button" class="mini' + (S.offL === l.ID ? ' x' : '') + '" data-act="lnk-off" data-id="' + esc(l.ID) + '" aria-label="' + (S.offL === l.ID ? 'Tocca ancora per togliere: ' : 'Togli dai link: ') + esc(l.Titolo) + '"' + dis + '>' + (S.offL === l.ID ? 'Sicuro?' : 'Togli') + '</button></div>';
+  return errNote('LINK') + '<section class="card"><h2>Link fissati</h2><div class="pins">' + tiles + '</div><p class="sub" style="margin:0;font-size:12.5px">Per fissare un link qui, tocca la sua puntina nella lista qui sotto.</p></section>'
+    + '<section class="card"><div class="ch" style="align-items:center"><h2>Tutti i link · ' + all.length + '</h2><button type="button" class="linkbtn" data-act="lnk-new" data-p="' + esc(id) + '" style="font-size:13.5px">+ Aggiungi un link</button></div>' + (all.length ? '<div class="list">' + all.map(row).join('') + '</div>' : '<p class="empty">Ancora nessun link.</p>') + '</section>'
+    + '<section class="card"><h2>Le tue note</h2>' + errNote('BLOCCHI') + (bs.length ? '<div class="blocks">' + bs.map(block).join('') + '</div>' : '<p class="empty">La tua pagina è vuota. Aggiungi un testo, un link, un grafico o un file: resta qui, nel foglio di Cortex.</p>')
+    + '<button type="button" class="addb" data-act="blk-new" data-p="' + esc(id) + '"' + dis + '>+ Aggiungi un blocco: testo, link, grafico, file…</button></section>';
+}
 function vProgetti() {
   const cards = projects().map((p) => {
     if (p.Stato !== 'ATTIVO') return '<section class="card" style="border-style:dashed"><h3>' + esc(p.Nome) + '</h3><span class="chip" style="align-self:flex-start">In pausa</span></section>';
-    const now = perTe().filter((r) => pidOf(r.Progetto) === p.ID).filter(isNow); const sw = stepW(p.ID); const ph = pariHtml(p.ID);
-    return '<section class="card"><div class="band" style="background:' + pcolor(p.ID) + '"></div><h3><a href="#p-' + esc(p.ID) + '" style="color:inherit">' + esc(p.Nome) + '</a></h3><p class="sub" style="margin:0">' + esc(p.Descrizione) + '</p>'
-      + '<div style="display:flex;align-items:baseline;gap:8px"><span class="big">' + now.length + '</span><span class="sub">' + (now.length === 1 ? 'cosa aspetta te adesso' : 'cose aspettano te adesso') + '</span></div>'
-      + (now.length ? '<div class="list">' + thing(now[0]) + '</div>' : '<p class="empty">Niente per te: gli assistenti vanno avanti.</p>')
-      + (sw ? '<p class="sub" style="margin:0;font-size:13px">' + esc(sw) + '</p>' : '') + ph
-      + '<div style="display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13.5px;font-weight:600;margin-top:auto"><a href="#p-' + esc(p.ID) + '">Apri il progetto</a>' + (safeUrl(p.Cartella_URL) ? '<a href="' + esc(p.Cartella_URL) + '" target="_blank" rel="noopener">Cartella ↗</a>' : '') + '</div></section>';
+    const now = nowOf(p.ID); const first = now[0]; const fd = upcoming(p.ID).find(isYou);
+    return '<a class="card prj" href="#p-' + esc(p.ID) + '"><div class="band" style="background:' + pcolor(p.ID) + '"></div><div class="pn"><h3>' + esc(p.Nome) + '</h3><span class="cnt">' + (now.length ? now.length + ' per te' : 'niente per te') + '</span></div>'
+      + '<span class="nx">Prossimo passo</span><span class="nxt">' + (first ? esc(first.Cosa_fare) : 'Niente per te adesso: gli assistenti vanno avanti.') + '</span>'
+      + (fd ? '<span class="dl" style="font-size:13px"><span class="due">Prima scadenza</span><span>' + esc(gb(fd.Data) + ' · ' + fd.Cosa) + '</span></span>' : '')
+      + pariHtml(p.ID) + '<span class="prgo">Apri il progetto ›</span></a>';
   }).join('');
-  return '<header><h1>Progetti</h1><p class="sub" style="margin:4px 0 0">In ogni progetto, cosa aspetta te.</p></header>' + errNote('PROGETTI') + '<div class="row">' + cards + '</div>';
+  return '<header><h1>Progetti</h1><p class="sub" style="margin:4px 0 0">Per ogni progetto, la prima cosa da fare. Apri un progetto e la trovi in cima.</p></header>' + errNote('PROGETTI') + '<div class="row">' + cards + '</div>';
 }
-function vProgetto(id) {
+function vProgetto(id, sub) {
   const p = proj(id); if (!p) return '<h1>Progetto non trovato</h1><p><a href="#progetti">Torna ai progetti</a></p>';
-  const mine = perTe().filter((r) => pidOf(r.Progetto) === id); const now = mine.filter(isNow); const later = mine.filter((r) => !isNow(r)); const ans = answered().filter((r) => pidOf(r.Progetto) === id);
-  const lk = T('LINK').filter((l) => l.Progetto === id && l.Attuale !== 'NO' && safeUrl(l.URL));
-  const msg = !now.length ? 'Giacomo, qui adesso non ti serve fare niente: gli assistenti vanno avanti da soli. Ti avviso io quando tocca a te.'
-    : now.length === 1 ? 'Giacomo, qui c’è una sola cosa che aspetta te. Falla, e il progetto riparte.'
-    : 'Giacomo, qui ci sono ' + now.length + ' cose che aspettano te. Parti da questa: è quella che sblocca di più. Poi le altre, in ordine.';
-  const m = S.md[id]; const ai = aiList([id]); const pt = T('PUNTO').find((r) => r.Progetto === id) || {};
-  const news = String(pt.Novita || '').split('\n').map((x) => x.trim()).filter(Boolean);
-  const tp = String(pt.Tappe || '').split('\n').map((l) => l.split('|').map((x) => x.trim())).filter((x) => x[0]);
-  const meta = stepW(id); const ph = pariHtml(id);
-  return '<p class="crumbs" style="margin:0"><a href="#progetti">Progetti</a> › ' + esc(p.Nome) + '</p>'
-    + '<header style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;gap:12px;align-items:center"><span style="width:14px;height:40px;border-radius:6px;background:' + pcolor(id) + '"></span><h1>' + esc(p.Nome) + '</h1></div><p class="sub" style="margin:0;font-size:16px">' + esc(p.Descrizione) + '</p>'
-    + (meta ? '<p class="sub" style="margin:0;font-size:13.5px">' + esc(meta) + '</p>' : '') + ph
-    + '<div class="seg">' + (safeUrl(p.Cartella_URL) ? '<a class="btn" href="' + esc(p.Cartella_URL) + '" target="_blank" rel="noopener">Cartella ↗</a>' : '') + '</div></header>'
-    + '<section class="card"><h2>Il punto</h2><p class="punto">' + esc(pt.Frase || msg) + '</p>'
-    + (now.length ? '<div class="inl"><p class="t">' + esc(now[0].Cosa_fare) + '</p>' + detail(now[0], true) + '</div>' : '')
-    + (now.length > 1 ? '<h2 style="margin-top:6px">Poi</h2><div class="list">' + now.slice(1).map((r, i) => thing(r, i + 2)).join('') + '</div>' : '') + '</section>'
-    + (ans.length ? '<section class="card"><h2>Hai risposto · ' + ans.length + '</h2><div class="list">' + ans.map((r) => thing(r)).join('') + '</div></section>' : '')
-    + (later.length ? '<details class="card"><summary>Più avanti · ' + later.length + '</summary><div class="list">' + later.map((r) => thing(r)).join('') + '</div></details>' : '')
-    + (tp.length || news.length ? '<div class="row">' + (tp.length ? '<section class="card"><h2>A che punto siamo</h2><div class="tappe">' + tp.map(([n, st, nt]) => '<div class="tp ' + esc(st || 'dopo') + '"><i></i><div><b>' + esc(n) + '</b><span>' + esc([st === 'fatto' ? 'Fatto' : st === 'adesso' ? 'Adesso' : 'Dopo', nt].filter(Boolean).join(' · ')) + '</span></div></div>').join('') + '</div></section>' : '') + (news.length ? '<section class="card"><h2>Cosa è successo</h2><ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px;color:var(--ink2)">' + news.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></section>' : '') + '</div>' : '')
-    + (lk.length ? '<section class="card"><h2>Link utili</h2><div class="list">' + lk.map((l) => '<a class="thing" href="' + esc(l.URL) + '" target="_blank" rel="noopener"><span class="it"><b>' + esc(l.Titolo) + ' ↗</b>' + (l.Note ? '<span>' + esc(l.Note) + '</span>' : '') + '</span></a>').join('') + '</div></section>' : '')
-    + '<details class="card" data-ai="' + esc(id) + '"' + (m ? ' open' : '') + '><summary>Cosa fanno gli assistenti' + (m && m.tasks ? ' · ' + ai.length : '') + '</summary>' + (!m ? '<p class="empty">Aprilo per leggere la lista.</p>' : m.loading ? '<p class="empty"><span class="ld"></span> Leggo la lista del progetto…</p>' : m.err ? '<div class="note w">' + esc(m.err) + '</div>' : aiRows(ai)) + '</details>';
+  return projHead(p, sub) + (sub === 'piano' ? vPiano(p) : sub === 'link' ? vLink(p) : vCosa(p));
+}
+
+/* writes for links and blocks: rows found again by ID just before writing, as for PER_TE */
+async function nextRow(tab) { const rows = await readTab(tab, true); S.tab[tab] = rows; return rows.reduce((m, r) => Math.max(m, r._row), 1) + 1; }
+const newId = (p) => p + '-' + today().replace(/-/g, '') + '-' + hm().replace(':', '') + '-GI' + Math.random().toString(36).slice(2, 5).toUpperCase();
+async function pinLink(id) {
+  await guard(async () => { const n = await rowOf('LINK', id); if (!n) throw gone; const on = !isPinned(T('LINK').find((x) => x.ID === id));
+    await call('Google Sheets', 'update_values', { spreadsheetId: SHEET, range: 'LINK!K' + n, values: [[on ? 'SI' : '']] }, { cache: false });
+    toast(on ? 'Fissato in alto.' : 'Tolto dai fissati.'); await afterWrite('LINK'); });
+}
+async function offLink(id) {
+  await guard(async () => { const n = await rowOf('LINK', id); if (!n) throw gone;
+    await call('Google Sheets', 'update_values', { spreadsheetId: SHEET, range: 'LINK!G' + n, values: [['NO']] }, { cache: false });
+    S.offL = null; toast('Tolto dai link. Resta nel foglio, se ti serve di nuovo.'); await afterWrite('LINK'); });
+}
+async function addLink(pid, t, u, note, pin) {
+  if (!t) return; if (!safeUrl(u)) { toast('L’indirizzo deve cominciare con https://', true); return; }
+  await guard(async () => { const n = await nextRow('LINK');
+    await call('Google Sheets', 'update_values', { spreadsheetId: SHEET, range: 'LINK!A' + n + ':K' + n, values: [[newId('L'), txt(t), u, 'PROGETTI', pid, 'LINK', 'SI', txt(note), txt(today()), 'GIACOMO', pin ? 'SI' : '']] }, { cache: false });
+    closeDlg(); toast('Link aggiunto.'); await afterWrite('LINK'); });
+}
+async function saveBlock(pid, id, t, v) {
+  if (!BT[t]) return;
+  if (['LINK', 'FILE', 'IMMAGINE', 'GRAFICO', 'TABELLA'].includes(t) && !safeUrl(v.u)) { toast('L’indirizzo deve cominciare con https://', true); return; }
+  if ((t === 'GRAFICO' || t === 'TABELLA') && !sheetId(v.u)) { toast('Serve l’indirizzo di un foglio Google: docs.google.com/spreadsheets/…', true); return; }
+  if (['TITOLO', 'TESTO', 'ELENCO', 'NOTA', 'LINK', 'FILE'].includes(t) && !v.x) return;
+  await guard(async () => {
+    if (id) { const n = await rowOf('BLOCCHI', id); if (!n) throw { message: 'Non trovo più questo blocco: forse è cambiato altrove.' };
+      await call('Google Sheets', 'update_values', { spreadsheetId: SHEET, range: 'BLOCCHI!E' + n + ':L' + n, values: [[txt(v.x), v.u || '', txt(v.r), t === 'NOTA' ? (v.c || 'GIALLO') : '', null, null, txt(stamp()), 'GIACOMO']] }, { cache: false });
+      toast('Salvato.'); }
+    else { const n = await nextRow('BLOCCHI'); const ord = blocksOf(pid).reduce((m, b) => Math.max(m, num(b.Ordine) || 0), 0) + 10;
+      await call('Google Sheets', 'update_values', { spreadsheetId: SHEET, range: 'BLOCCHI!A' + n + ':L' + n, values: [[newId('B'), pid, ord, t, txt(v.x), v.u || '', txt(v.r), t === 'NOTA' ? (v.c || 'GIALLO') : '', 'ATTIVO', txt(stamp()), txt(stamp()), 'GIACOMO']] }, { cache: false });
+      toast('Aggiunto alla tua pagina.'); }
+    S.btype = null; closeDlg(); Object.keys(S.bdata).forEach((k) => { if (!id || k.startsWith(id + '|')) delete S.bdata[k]; }); await afterWrite('BLOCCHI'); });
+}
+async function moveBlock(id, how) {
+  await guard(async () => { const rows = await readTab('BLOCCHI', true); S.tab.BLOCCHI = rows; const me = rows.find((r) => r.ID === id); if (!me) throw gone;
+    const list = blocksOf(pidOf(me.Progetto)); const i = list.indexOf(me); const j = how === 'up' ? i - 1 : i + 1; if (i < 0 || j < 0 || j >= list.length) return;
+    list.splice(i, 1); list.splice(j, 0, me);
+    for (let k = 0; k < list.length; k++) { if (num(list[k].Ordine) !== (k + 1) * 10) await call('Google Sheets', 'update_values', { spreadsheetId: SHEET, range: 'BLOCCHI!C' + list[k]._row, values: [[(k + 1) * 10]] }, { cache: false }); }
+    await afterWrite('BLOCCHI'); });
+}
+async function archiveBlock(id) {
+  await guard(async () => { const n = await rowOf('BLOCCHI', id); if (!n) throw gone;
+    await call('Google Sheets', 'update_values', { spreadsheetId: SHEET, range: 'BLOCCHI!I' + n + ':L' + n, values: [['ARCHIVIATO', null, txt(stamp()), 'GIACOMO']] }, { cache: false });
+    closeDlg(); toast('Tolto dalla pagina. Resta nel foglio, se ti serve di nuovo.'); await afterWrite('BLOCCHI'); });
+}
+function dlgBlockNew(pid) {
+  const nm = (proj(pid) || {}).Nome || '';
+  if (!S.btype) return '<div class="ch" style="align-items:center"><h2 class="t" id="dlg-t">Aggiungi un blocco</h2>' + xBtn + '</div><p class="sub" style="margin:0">La tua pagina · ' + esc(nm) + '</p>'
+    + '<div class="btypes">' + Object.keys(BT).map((k) => '<button type="button" class="btype" data-act="btype" data-t="' + k + '"><span class="pic">' + SVG(IC[BT[k][1]], 18) + '</span><span><b>' + BT[k][0] + '</b><small>' + BT[k][2] + '</small></span></button>').join('') + '</div>'
+    + '<div class="note i">Oppure dillo a Claude: «aggiungi alla pagina di ' + esc(nm) + ' il link a…». Lo mette lui al posto giusto.</div>';
+  return blockForm(pid, null, S.btype);
+}
+function dlgBlock(id) { const b = T('BLOCCHI').find((x) => x.ID === id); if (!b) return '<p>Non lo trovo più.</p>' + xBtn; return blockForm(pidOf(b.Progetto), b, btype(b)); }
+function blockForm(pid, b, t) {
+  const v = (k) => esc(b ? b[k] : ''); const dis = S.busy ? ' disabled' : '';
+  const inp = (id, name, label, val, extra) => '<label class="field">' + label + '<input id="' + id + '" name="' + name + '" value="' + val + '"' + (extra || '') + '></label>';
+  const area = (label, rows) => '<label class="field">' + label + '<textarea id="bf-x" name="x" rows="' + rows + '" required>' + v('Testo') + '</textarea></label>';
+  const url = (label) => inp('bf-u', 'u', label, v('URL'), ' type="url" inputmode="url" placeholder="https://…" required');
+  const f = {
+    TITOLO: inp('bf-x', 'x', 'Titolo', v('Testo'), ' required'), TESTO: area('Testo', 6), ELENCO: area('Un punto per riga', 6),
+    NOTA: area('Testo', 4) + '<label class="field">Colore<select id="bf-c" name="c">' + Object.keys(NOTE_C).map((k) => '<option value="' + k + '"' + (String(b ? b.Colore : '').toUpperCase() === k ? ' selected' : '') + '>' + NOTE_C[k][0] + '</option>').join('') + '</select></label>',
+    LINK: inp('bf-x', 'x', 'Titolo', v('Testo'), ' required') + url('Indirizzo, comincia con https://'),
+    FILE: inp('bf-x', 'x', 'Nome del file', v('Testo'), ' required') + url('Indirizzo del file su Drive'),
+    IMMAGINE: url('Indirizzo dell’immagine') + inp('bf-x', 'x', 'Didascalia, se vuoi', v('Testo'), ''),
+    GRAFICO: inp('bf-x', 'x', 'Titolo del grafico, se vuoi', v('Testo'), '') + url('Indirizzo del foglio Google') + inp('bf-r', 'r', 'Pezzo del foglio, se vuoi (per esempio Foglio1!A1:B10)', v('Intervallo'), '') + '<p class="sub" style="margin:0;font-size:13px">Prima colonna: i nomi. Seconda colonna: i numeri.</p>',
+    TABELLA: inp('bf-x', 'x', 'Titolo della tabella, se vuoi', v('Testo'), '') + url('Indirizzo del foglio Google') + inp('bf-r', 'r', 'Pezzo del foglio, se vuoi (per esempio Foglio1!A1:D20)', v('Intervallo'), ''),
+    SEPARATORE: '<p class="sub" style="margin:0">Una riga sottile per staccare le parti della pagina.</p>',
+  }[t];
+  const acts = b ? '<div class="seg" style="border-top:1px solid var(--line2);padding-top:10px"><button type="button" class="btn" data-act="blk-mv" data-how="up" data-id="' + esc(b.ID) + '"' + dis + '>Più su</button><button type="button" class="btn" data-act="blk-mv" data-how="down" data-id="' + esc(b.ID) + '"' + dis + '>Più giù</button><button type="button" class="btn x" data-act="blk-arch" data-id="' + esc(b.ID) + '"' + dis + ' style="margin-left:auto">' + (S.del ? 'Sicuro? Tocca ancora' : 'Togli dalla pagina') + '</button></div>' : '';
+  return '<form data-form="blk" data-p="' + esc(pid) + '" data-id="' + esc(b ? b.ID : '') + '" data-t="' + t + '" style="display:flex;flex-direction:column;gap:12px"><div class="ch" style="align-items:center"><h2 class="t" id="dlg-t">' + (b ? 'Modifica · ' : '') + BT[t][0] + '</h2>' + xBtn + '</div>' + f
+    + '<div class="seg"><button class="btn p"' + dis + '>Salva</button>' + (b ? '' : '<button type="button" class="btn" data-act="btype" data-t="">Un altro tipo</button>') + '<button type="button" class="btn" data-act="close">Chiudi</button></div></form>' + acts;
+}
+function dlgLinkNew(pid) {
+  return '<form data-form="lnk" data-p="' + esc(pid) + '" style="display:flex;flex-direction:column;gap:12px"><div class="ch" style="align-items:center"><h2 class="t" id="dlg-t">Aggiungi un link</h2>' + xBtn + '</div>'
+    + '<label class="field">Titolo<input id="lf-t" name="t" required></label><label class="field">Indirizzo, comincia con https://<input id="lf-u" name="u" type="url" inputmode="url" placeholder="https://…" required></label>'
+    + '<label class="field">Nota, se vuoi<input id="lf-n" name="n"></label><label class="tog"><input type="checkbox" id="lf-p" name="p"> Fissalo in alto</label>'
+    + '<div class="seg"><button class="btn p"' + (S.busy ? ' disabled' : '') + '>Salva</button><button type="button" class="btn" data-act="close">Chiudi</button></div></form>';
 }
 function vIdee() {
   const fi = S.ui.fi; const ideas = T('IDEE').filter((r) => r.Stato !== 'ELIMINATA' && r.Titolo && (fi === 'TUTTE' || catOf(r) === fi));
@@ -894,7 +1246,10 @@ function renderSide() {
   const sub = (root, base, el) => { const f = S.files[root]; const kids = f && f.list ? f.list.filter((x) => /folder/.test(x.mimeType)).map((x) => ({ k: x.title, id: x.id })) : root === VITA ? AREE_VITA : [];
     document.getElementById(el).innerHTML = kids.map((k) => '<a href="#' + base + '/' + esc(k.id) + '"' + (v === base + '/' + k.id ? ' aria-current="page"' : '') + '>' + esc(k.k) + '</a>').join(''); };
   sub(VITA, 'vita', 'sub-vita'); sub(LAVORO, 'lavoro', 'sub-lavoro');
-  document.getElementById('plist').innerHTML = active().map((p) => '<a class="plink" href="#p-' + esc(p.ID) + '"' + (v === 'p-' + p.ID ? ' aria-current="page"' : '') + '><span class="dot" style="background:' + pcolor(p.ID) + '"></span>' + esc(p.Nome) + '</a>').join('');
+  const cs = (v.split('/')[1] || '').replace(/^cosa$/, '');
+  document.getElementById('plist').innerHTML = active().map((p) => { const on = top === 'p-' + p.ID; const n = nowOf(p.ID).length;
+    return '<a class="plink' + (on ? ' popen' : '') + '" href="#p-' + esc(p.ID) + '"><span class="dot" style="background:' + pcolor(p.ID) + '"></span>' + esc(p.Nome) + '</a>'
+      + (on ? PSUB.map(([k, l]) => '<a class="plink subp" href="#p-' + esc(p.ID) + (k ? '/' + k : '') + '"' + (cs === k ? ' aria-current="page"' : '') + '>' + l + (k === '' && n ? '<span class="n">' + n + '</span>' : '') + '</a>').join('') : ''); }).join('');
   const set = (id, t) => { const n = document.getElementById(id); if (n) n.textContent = t; };
   set('n-cose', perTe().filter(isNow).length || ''); set('n-idee', T('IDEE').filter((r) => (r.Stato || 'IN_ARRIVO') === 'IN_ARRIVO' && r.Titolo).length || '');
   const anyErr = Object.keys(S.err).length;
@@ -904,7 +1259,7 @@ function render() {
   if (!S.mcp) return;
   const v = route(); const el = document.getElementById('view'); const ae = document.activeElement; const keep = ae && ae.id && el.contains(ae) ? { id: ae.id, val: ae.value, s: ae.selectionStart } : null;
   let html;
-  if (v === 'progetti') html = vProgetti(); else if (v.startsWith('p-')) html = vProgetto(v.slice(2)); else if (v === 'cose') html = vCose(); else if (v === 'idee') html = vIdee(); else if (v === 'spazi') html = vSpazi(); else if (v === 'trova') html = vTrova();
+  if (v === 'progetti') html = vProgetti(); else if (v.startsWith('p-')) { const [pid, sub] = v.slice(2).split('/'); html = vProgetto(pid, sub === 'cosa' ? '' : sub || ''); } else if (v === 'cose') html = vCose(); else if (v === 'idee') html = vIdee(); else if (v === 'spazi') html = vSpazi(); else if (v === 'trova') html = vTrova();
   else if (v === 'vita' || v.startsWith('vita/')) html = vSpazio(VITA, v.split('/')[1]); else if (v === 'lavoro' || v.startsWith('lavoro/')) html = vSpazio(LAVORO, v.split('/')[1]); else html = vOggi();
   const typed = [...el.querySelectorAll('textarea')].map((t) => [t.id, t.value, t.closest('details') ? t.closest('details').open : null]);
   el.innerHTML = html;
@@ -914,6 +1269,8 @@ function render() {
 }
 document.addEventListener('submit', (ev) => {
   const f = ev.target; if (f.id === 'f-idea') { ev.preventDefault(); const d = new FormData(f); const t = String(d.get('t') || '').trim(); if (!t) return; saveIdea(f.dataset.id, t, String(d.get('n') || '').trim(), String(d.get('c')), String(d.get('s'))); return; }
+  if (f.dataset.form === 'blk') { ev.preventDefault(); const d = new FormData(f); saveBlock(f.dataset.p, f.dataset.id, f.dataset.t, { x: String(d.get('x') || '').trim(), u: String(d.get('u') || '').trim(), r: String(d.get('r') || '').trim(), c: String(d.get('c') || '').trim() }); return; }
+  if (f.dataset.form === 'lnk') { ev.preventDefault(); const d = new FormData(f); addLink(f.dataset.p, String(d.get('t') || '').trim(), String(d.get('u') || '').trim(), String(d.get('n') || '').trim(), !!d.get('p')); return; }
   if (f.dataset.form === 'ask') { ev.preventDefault(); const t = f.querySelector('textarea'); askThing(f.dataset.id, t ? t.value : ''); return; }
   if (f.dataset.form === 'ans') { ev.preventDefault(); const t = f.querySelector('textarea'); answerThing(f.dataset.id, t ? t.value : ''); return; }
   if (f.dataset.form === 'new') { ev.preventDefault(); const t = f.querySelector('#new-title').value.trim(); if (!t) return; newItem(f.dataset.folder, S.newKind || 'doc', t); }
@@ -948,17 +1305,25 @@ document.addEventListener('click', (ev) => {
   if (a === 'ord') { S.ui.ord = !S.ui.ord; render(); }
   if (a === 'ai-more') { S.ui.aiMore += 40; render(); }
   if (a === 'refresh') refresh();
+  if (a === 'gwide') { S.ui.gwide = !S.ui.gwide; render(); }
+  if (a === 'lnk-pin') pinLink(b.dataset.id);
+  if (a === 'lnk-off') { if (S.offL !== b.dataset.id) { S.offL = b.dataset.id; render(); } else offLink(b.dataset.id); }
+  if (a === 'lnk-new') openDlg('lnknew:' + b.dataset.p);
+  if (a === 'blk-new') { S.btype = null; openDlg('blknew:' + b.dataset.p); }
+  if (a === 'btype') { S.btype = b.dataset.t || null; drawDlg(); const n = document.getElementById('bf-x') || document.getElementById('bf-u'); if (n) n.focus(); }
+  if (a === 'blk-mv') moveBlock(b.dataset.id, b.dataset.how);
+  if (a === 'blk-arch') { if (!S.del) { S.del = true; drawDlg(); } else archiveBlock(b.dataset.id); }
 });
 dlg().addEventListener('close', () => { S.dlg = null; });
 dlg().addEventListener('click', (ev) => { if (ev.target === dlg()) closeDlg(); });
 document.addEventListener('dragover', (ev) => { const z = ev.target.closest && ev.target.closest('[data-drop]'); if (z) { ev.preventDefault(); z.classList.add('on'); } });
 document.addEventListener('dragleave', (ev) => { const z = ev.target.closest && ev.target.closest('[data-drop]'); if (z) z.classList.remove('on'); });
 document.addEventListener('drop', (ev) => { const z = ev.target.closest && ev.target.closest('[data-drop]'); if (z) { ev.preventDefault(); z.classList.remove('on'); upload(z.dataset.drop, ev.dataTransfer.files); } });
-window.addEventListener('hashchange', () => { S.newKind = null; S.adding = false; S.ren = null; S.delF = null; S.lastDoc = null; render(); window.scrollTo(0, 0); if (route() === 'trova') { const n = document.getElementById('find-q'); if (n) n.focus(); } });
+window.addEventListener('hashchange', () => { S.newKind = null; S.adding = false; S.ren = null; S.delF = null; S.lastDoc = null; S.offL = null; render(); window.scrollTo(0, 0); if (route() === 'trova') { const n = document.getElementById('find-q'); if (n) n.focus(); } });
 async function refresh() {
   if (S.busy) return; S.busy = true; render();
   try { await S.mcp.invalidate(); } catch (e) { /* nothing cached */ }
-  await loadTabs(true); S.readAt = hm(); S.readMs = Date.now(); S.md = {}; S.files = {}; S.tmod = {};
+  await loadTabs(true); S.readAt = hm(); S.readMs = Date.now(); S.md = {}; S.files = {}; S.tmod = {}; S.bdata = {};
   S.busy = false; render(); loadTmod(); loadFiles(VITA, true); loadFiles(LAVORO, true);
 }
 async function boot() {
