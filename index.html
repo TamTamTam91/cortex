@@ -270,8 +270,8 @@ button.dt:hover{background:var(--soft)}
 .plist .subp{min-height:32px;padding-left:30px;font-size:13.5px}
 .plist .popen{font-weight:700;color:var(--ink)}
 @media(max-width:760px){
-.ptabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;background:var(--soft);border:1px solid var(--line);border-radius:12px}
-.ptabs a{justify-content:center;gap:5px;min-height:44px;padding:0 4px;border:0;margin:0;border-radius:9px;font-size:13.5px;text-align:center;line-height:1.2;white-space:nowrap}
+.ptabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding:4px;background:var(--soft);border:1px solid var(--line);border-radius:12px}
+.ptabs a{justify-content:center;gap:4px;min-height:44px;padding:0 2px;border:0;margin:0;border-radius:9px;font-size:13px;text-align:center;line-height:1.15;white-space:normal}
 .ptabs a b{padding:0 6px;font-size:11.5px}
 .ptabs a[aria-current=page]{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.14)}
 .hpins,.pdesc{display:none}.pband{height:30px;width:10px}
@@ -420,6 +420,7 @@ button.dt:hover{background:var(--soft)}
       const p = new URLSearchParams({ fields: FFIELDS }); if (i.parentId) p.set('addParents', i.parentId);
       return mapFile(await (await api('Google Drive', DRIVE + '/' + encodeURIComponent(i.fileId) + '?' + p.toString(), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json());
     },
+    'Google Drive:get_media': async (i) => (await api('Google Drive', DRIVE + '/' + encodeURIComponent(i.fileId) + '?alt=media')).blob(),
     'Google Drive:trash_file': async (i) => mapFile(await (await api('Google Drive', DRIVE + '/' + encodeURIComponent(i.fileId) + '?fields=' + FFIELDS, {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }),
     })).json()),
@@ -636,8 +637,9 @@ function askBlock(r) {
     + '<details><summary class="sub" style="cursor:pointer;min-height:36px;display:flex;align-items:center">' + (open ? 'Vuoi cambiare la domanda?' : 'Ti manca qualcosa? Fai una domanda su questa cosa') + '</summary><form class="ans" data-form="ask" data-id="' + esc(r.ID) + '"><label class="field">La tua domanda<textarea name="q" rows="3"></textarea></label><div class="seg"><button class="btn"' + dis + '>Invia la domanda</button></div></form></details>';
 }
 function detail(r, inline) {
-  const st = steps(r.Passi); const ls = links(r.Link); const choice = live(r) && isChoice(r); const w = waitDays(r); const dis = S.busy ? ' disabled' : '';
-  return (r.Perche ? '<p style="margin:0;color:var(--ink2)"><b>Perché conta.</b> ' + esc(r.Perche) + '</p>' : '')
+  const st = steps(r.Passi); const ls = links(r.Link); const mat = r.Origine === 'MATERIALI'; const choice = live(r) && isChoice(r) && !mat; const w = waitDays(r); const dis = S.busy ? ' disabled' : '';
+  let mb = ''; if (mat) { try { mb = window.Materiali ? window.Materiali.taskBlock(r) : ''; } catch (e) { mb = '<div class="note e">«Materiali» non si è caricato: apri il progetto e tocca «Materiali».</div>'; } }
+  return mb + (r.Perche ? '<p style="margin:0;color:var(--ink2)"><b>Perché conta.</b> ' + esc(r.Perche) + '</p>' : '')
     + (st.length ? '<h4>Come fare</h4><ol>' + st.map((s) => '<li>' + esc(s) + '</li>').join('') + '</ol>' : '')
     + (ls.length ? '<h4>Cosa aprire</h4><div class="links">' + ls.map((l) => '<a class="btn" href="' + esc(l.u) + '" target="_blank" rel="noopener">' + esc(l.t) + ' ↗</a>').join('') + '</div>' : '')
     + (r.Note ? '<div class="note i">' + esc(r.Note) + '</div>' : '')
@@ -646,8 +648,8 @@ function detail(r, inline) {
     + (r.Stato === 'Da approvare' ? '<div class="seg"><button type="button" class="btn p" data-act="approve" data-id="' + esc(r.ID) + '"' + dis + '>Approva</button><button type="button" class="btn" data-act="discard" data-id="' + esc(r.ID) + '"' + dis + '>Scarta</button></div>' : '')
     + askBlock(r)
     + (choice ? answerBox(r) : '')
-    + (live(r) && !choice ? '<details><summary class="sub" style="cursor:pointer;min-height:36px;display:flex;align-items:center">Devi rispondere qualcosa? Scrivilo qui</summary>' + answerBox(r) + '</details>' : '')
-    + '<div class="seg">' + (live(r) && !choice ? '<button type="button" class="btn p" data-act="done-pt" data-id="' + esc(r.ID) + '"' + dis + '>Fatto</button>' : '') + (inline ? '' : '<button type="button" class="btn" data-act="close">Chiudi</button>') + '</div>'
+    + (live(r) && !choice && !mat ? '<details><summary class="sub" style="cursor:pointer;min-height:36px;display:flex;align-items:center">Devi rispondere qualcosa? Scrivilo qui</summary>' + answerBox(r) + '</details>' : '')
+    + '<div class="seg">' + (live(r) && !choice && !mat ? '<button type="button" class="btn p" data-act="done-pt" data-id="' + esc(r.ID) + '"' + dis + '>Fatto</button>' : '') + (inline ? '' : '<button type="button" class="btn" data-act="close">Chiudi</button>') + '</div>'
     + (r.Codice ? '<p class="code">Riferimento per gli assistenti: ' + esc(r.Codice) + '</p>' : '');
 }
 
@@ -910,7 +912,7 @@ function vCose() {
    «Cosa fare» opens first: the next step, complete, then the queue. «Piano»: where we are, phases on a time line
    (DATE: FASE rows give a phase its dates, DATA rows are deadlines or periods inside it), next dates, progress.
    «Link e note»: pinned links (LINK › Fissato = SI), all links, Giacomo's own page (BLOCCHI). */
-const PSUB = [['', 'Cosa fare'], ['piano', 'Piano'], ['link', 'Link e note']];
+const PSUB = [['', 'Cosa fare'], ['piano', 'Piano'], ['link', 'Link e note'], ['materiali', 'Materiali']];
 const GGs = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
 const MMs = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
 function gb(s) { const d = dayN(s); if (d === null) return ''; const t = dayN(today()); if (d === t) return 'oggi'; if (d === t + 1) return 'domani'; const x = new Date(d * 86400000); return GGs[x.getUTCDay()] + ' ' + x.getUTCDate() + '/' + (x.getUTCMonth() + 1); }
@@ -1095,8 +1097,12 @@ function vProgetti() {
   }).join('');
   return '<header><h1>Progetti</h1><p class="sub" style="margin:4px 0 0">Per ogni progetto, la prima cosa da fare. Apri un progetto e la trovi in cima.</p></header>' + errNote('PROGETTI') + '<div class="row">' + cards + '</div>';
 }
-function vProgetto(id, sub) {
+function vProgetto(id, sub, rest) {
   const p = proj(id); if (!p) return '<h1>Progetto non trovato</h1><p><a href="#progetti">Torna ai progetti</a></p>';
+  if (sub === 'materiali') { /* a separate piece (materiali.js): if it fails, only this page says so */
+    let m; try { m = window.Materiali ? window.Materiali.view(p, rest || []) : '<p class="empty"><span class="ld"></span> Carico «Materiali»…</p>'; } catch (e) { m = '<div class="note e">«Materiali» non si è caricato. Il resto di Cortex funziona: tocca «Rileggi» o riprova più tardi.</div>'; }
+    return (rest && rest.length ? '' : projHead(p, sub)) + m;
+  }
   return projHead(p, sub) + (sub === 'piano' ? vPiano(p) : sub === 'link' ? vLink(p) : vCosa(p));
 }
 
@@ -1259,10 +1265,11 @@ function render() {
   if (!S.mcp) return;
   const v = route(); const el = document.getElementById('view'); const ae = document.activeElement; const keep = ae && ae.id && el.contains(ae) ? { id: ae.id, val: ae.value, s: ae.selectionStart } : null;
   let html;
-  if (v === 'progetti') html = vProgetti(); else if (v.startsWith('p-')) { const [pid, sub] = v.slice(2).split('/'); html = vProgetto(pid, sub === 'cosa' ? '' : sub || ''); } else if (v === 'cose') html = vCose(); else if (v === 'idee') html = vIdee(); else if (v === 'spazi') html = vSpazi(); else if (v === 'trova') html = vTrova();
+  if (v === 'progetti') html = vProgetti(); else if (v.startsWith('p-')) { const [pid, sub, ...rest] = v.slice(2).split('/'); html = vProgetto(pid, sub === 'cosa' ? '' : sub || '', rest); } else if (v === 'cose') html = vCose(); else if (v === 'idee') html = vIdee(); else if (v === 'spazi') html = vSpazi(); else if (v === 'trova') html = vTrova();
   else if (v === 'vita' || v.startsWith('vita/')) html = vSpazio(VITA, v.split('/')[1]); else if (v === 'lavoro' || v.startsWith('lavoro/')) html = vSpazio(LAVORO, v.split('/')[1]); else html = vOggi();
   const typed = [...el.querySelectorAll('textarea')].map((t) => [t.id, t.value, t.closest('details') ? t.closest('details').open : null]);
   el.innerHTML = html;
+  try { if (window.Materiali) window.Materiali.after(); } catch (e) { /* Materiali is a separate piece */ }
   typed.forEach(([tid, val, open]) => { const t = tid && document.getElementById(tid); if (t && el.contains(t)) { t.value = val; if (open && t.closest('details')) t.closest('details').open = true; } });
   if (keep) { const n = document.getElementById(keep.id); if (n) { if (keep.val !== undefined) n.value = keep.val; n.focus(); try { if (keep.s != null) n.setSelectionRange(keep.s, keep.s); } catch (e) { /* not a text field */ } } }
   renderSide(); drawDlg();
@@ -1333,12 +1340,15 @@ async function boot() {
 }
 /* coming back to the app: reread the sheet by itself when the last read is older than five minutes */
 const REREAD_MS = 5 * 60 * 1000;
+/* what materiali.js may use (it lives in its own file and only reaches the app through this) */
+window.CX = { S, T, SHEET, esc, safeUrl, call, readTab, render, toast, guard, txt, gone, today, hm, giorno, proj, pidOf, rowNow, writeRow, afterWrite, answerThing, closeDlg, errText };
 function rereadIfOld() { if (document.visibilityState === 'visible' && S.mcp && !S.busy && Date.now() - (S.readMs || 0) > REREAD_MS) refresh(); }
 document.addEventListener('visibilitychange', rereadIfOld);
 window.addEventListener('pageshow', (ev) => { if (ev.persisted) rereadIfOld(); });
 boot();
 }
 </script>
+<script src="materiali.js" defer></script>
 <script>if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); }); }</script>
 </body>
 </html>
