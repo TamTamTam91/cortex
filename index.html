@@ -151,6 +151,8 @@ dialog::backdrop{background:rgba(15,17,21,.45)}
 .findin{width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:17px;background:var(--card)}
 .hit{display:flex;flex-direction:column;gap:2px;padding:10px 6px;border-top:1px solid var(--line2)}.hit:first-child{border-top:0}
 .tabbar{display:none}
+.claude-go{position:fixed;right:20px;bottom:20px;z-index:7;display:flex;align-items:center;gap:8px;min-height:48px;padding:0 18px 0 14px;border-radius:999px;background:var(--acc);color:light-dark(#fff,#0F1115);font-weight:700;font-size:15px;box-shadow:0 6px 18px rgba(0,0,0,.22)}
+.claude-go:hover{text-decoration:none;filter:brightness(1.08)}.claude-go svg{flex:none}
 @media(max-width:760px){.shell{flex-direction:column}aside{position:sticky;top:0;z-index:5;height:auto;flex:none;border-right:0;border-bottom:1px solid var(--line);flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:space-between;padding:8px 12px;gap:8px}
 aside .lbl,aside .plist,aside .nav,.subnav,.brand small,aside .hl{display:none}aside .find{min-height:36px;padding:0 10px;margin-left:auto}aside .health{margin:0;padding:4px 10px;border-radius:10px;flex:0 1 auto}
 main{padding:18px 14px 28px}h1{font-size:27px}.punto{font-size:17px}.dlg{padding:18px}
@@ -158,7 +160,8 @@ main{padding:18px 14px 28px}h1{font-size:27px}.punto{font-size:17px}.dlg{padding
 .tabbar a{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;border-radius:10px;color:var(--muted);font-size:11.5px;font-weight:600}
 .tabbar a:hover{text-decoration:none}.tabbar a i{font-style:normal;font-size:18px;line-height:1}
 .tabbar a[aria-current=page]{color:var(--acci);background:var(--accs)}
-#toast{left:12px;right:12px!important;bottom:76px!important;max-width:none!important}}
+#toast{left:12px;right:12px!important;bottom:76px!important;max-width:none!important}
+main{padding-bottom:96px}.claude-go{right:14px;bottom:calc(74px + env(safe-area-inset-bottom));width:56px;height:56px;min-height:56px;padding:0;justify-content:center}.claude-go span{display:none}}
 </style>
 </head>
 <body>
@@ -189,6 +192,7 @@ main{padding:18px 14px 28px}h1{font-size:27px}.punto{font-size:17px}.dlg{padding
   <a href="#idee" data-t="idee"><i aria-hidden="true">✦</i>Idee</a>
   <a href="#spazi" data-t="spazi"><i aria-hidden="true">▤</i>Spazi</a>
 </nav>
+<a class="claude-go" id="claude-go" href="https://claude.ai/project/01a1f817-ee1d-738d-b6ea-4c441593f27c" target="_blank" rel="noopener" aria-label="Parla con Claude: apre il progetto Second Brain"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.2 3.6c-.5.4-1.3.1-1.3-.6V16A2.5 2.5 0 0 1 4 13.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="8.5" cy="9.5" r="1.2" fill="currentColor"/><circle cx="12" cy="9.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="9.5" r="1.2" fill="currentColor"/></svg><span>Parla con Claude</span></a>
 <dialog id="dlg" aria-labelledby="dlg-t"><div class="dlg" id="dlg-body"></div></dialog>
 <div id="toast" class="note i" role="status" hidden style="position:fixed;right:20px;bottom:20px;max-width:420px;box-shadow:0 8px 24px rgba(0,0,0,.15);z-index:9"></div>
 <script>
