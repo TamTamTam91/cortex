@@ -17,3 +17,34 @@ Qui c'è solo il codice. I dati stanno nel Google di Giacomo (foglio CORTEX_DB e
 - Per ricostruire l'app (fino al 2/12): `strumenti/build_app.py ID_CLIENT` prende `cortex_v2.html` (la pagina dell'artifact) e scrive `app/index.html`. `strumenti/test_app.py` la prova in locale con Google finto.
 - Per pubblicare: caricare i file dell'app nella radice di questo spazio (ramo main). GitHub Pages pubblica da solo.
 - Non mettere qui dati, chiavi segrete o file di Giacomo: questo spazio è pubblico.
+
+## Revisione
+
+Da Oggi → Apri Revisione (o dallo stesso progetto) si apre il catalogo privato.
+Il catalogo usa REVISIONI_INDICE (Progetto, Titolo, Indice_Drive, Edizione,
+Cartella_audio) nel foglio privato. Ogni riga punta a un catalogo JSON immutabile
+su Drive. Per consegnare una nuova edizione: caricare il file nel progetto
+privato, conservare gli ID delle versioni e delle tavole precedenti, poi
+aggiornare Edizione e Indice_Drive insieme. Il valore «ultimo registrato»
+non è una decisione, non cambia le approvazioni in Materiali e non pubblica
+contenuti. Se una fonte è assente, lasciare il formato non disponibile.
+
+Schema JSON: schema=1, project, name, release, items[]. Ogni item ha id,
+kind (landing/post/reel/other), title, latest e versions[] con id, label,
+date e source. Landing: sizes per larghezza, con anteprime JPEG data URL.
+Post: pieces con id, label, image. Reel: video come ID di Drive privato,
+poster facoltativo. Nota: un'alternativa non è un'approvazione.
+
+REVISIONI_NOTE riceve solo le note sincronizzate; colonne:
+ID, Progetto, Materiale, Titolo, Tipo, Edizione, Versione, Confronto, Tavola,
+Dimensione, Secondo, Creato_il, Testo, Audio_Drive, Formato, Stato. Gli
+assistenti leggono le righe NUOVA e aprono il vocale privato se presente,
+rispettando il riferimento visivo; non fanno una nuova pubblicazione per
+un commento. I vocali vengono caricati nella cartella privata del progetto
+solo su azione locale del proprietario, con ID riservato per i tentativi
+successivi. Prima di andare offline: salvare il catalogo esplicitamente;
+salvare singolarmente i video da rivedere. Gli archivi e le note in coda
+stanno in IndexedDB del browser su quel dispositivo; servono pagina aperta,
+rete e accesso Google per sincronizzare. Non salvare i progetti su
+dispositivi condivisi. Il tasto di rimozione dell'archivio non cancella le
+note in attesa.
