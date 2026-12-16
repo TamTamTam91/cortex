@@ -7,7 +7,9 @@ const dbname='cortex-review-v1', cap=32*1024*1024, iv=/^[A-Za-z0-9_-]{1,140}$/;
 let dbp, index=[], archive=null, own='', wanted='', busy='', msg='', queue=[], remoteNotes=[], checking=false, stale=false, rec=null, pending=false, mediaURLs=[], request=0, syncBusy=false;
 const drafts=new Map(), selections=new Map(), notesRead={at:0};
 const offlineRuns=new Map(), versionScroll=new Map(), openReviewTools=new Set();
-const VOICE_CAP_SECONDS=120;
+const VOICE_CAP_SECONDS=600, VOICE_BITS_PER_SECOND=48000;
+// 3.7 MB raw is ~4.94 MB encoded; leave headroom for the final chunk and multipart metadata.
+const VOICE_STOP_BYTES=3700000;
 let take=null;
 const versionActions=new Set(['pick-version','pick-compare','remove-compare','flip']);
 function onTakeCard(){
@@ -166,7 +168,7 @@ function voiceDock(c,target){
  return '<div class="cxr-review-dock'+(active?' cxr-is-recording':'')+'" role="group" aria-label="'+(active?'Commento vocale continuo, la versione iniziale resta il riferimento':'Commenti alla versione visibile')+'">'
  +'<div class="cxr-dock-meta"><span data-cxr-dock-target title="'+e(dockTitle)+'">'+e(dockTitle)+'</span>'
  +'<span class="cxr-dock-status" role="status">'+e(dockMsg)+'</span>'
- +(active?'<span class="cxr-record-time" title="Salvataggio automatico al limite di 2 minuti"><span data-cxr-clock>'+counter(elapsed())+'</span> / 2:00</span>':'')+'</div>'
+ +(active?'<span class="cxr-record-time" title="Salvataggio automatico dopo '+(VOICE_CAP_SECONDS/60)+' minuti"><span data-cxr-clock>'+counter(elapsed())+'</span> / '+counter(VOICE_CAP_SECONDS)+'</span>':'')+'</div>'
  +'<div class="cxr-review-actions"><button type="button" class="cxr-record" data-cxr="'+(active?'stop':'record')+'"'+(active&&!rec?' disabled':'')+'>'+(active?stopIcon:mic)+'<span>'+(active?voiceLabel():'Commento vocale')+'</span></button>'
  +bt('jump','Scrivi',active?'disabled':'')+'</div></div>';
 }
@@ -309,10 +311,18 @@ async function record(){
  try{
   stream=await navigator.mediaDevices.getUserMedia({audio:true});
   if(!reviewing()||current().pid!==target.project||current().item?.id!==target.item){stream.getTracks().forEach(t=>t.stop());return;}
-  const format=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus'].find(x=>MediaRecorder.isTypeSupported(x));
-  const m=new MediaRecorder(stream,format?{mimeType:format,audioBitsPerSecond:64000}:undefined), chunks=[];
-  let failed=false;
-  m.ondataavailable=ev=>{if(ev.data.size)chunks.push(ev.data);};
+  const format=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus'].find(x=>MediaRecorder.isTypeSupported?.(x));
+  let m;
+  try{m=new MediaRecorder(stream,{...(format?{mimeType:format}:{}),audioBitsPerSecond:VOICE_BITS_PER_SECOND});}
+  catch{m=new MediaRecorder(stream);}
+  const chunks=[];
+  let failed=false, bytes=0, stopReason='';
+  const stopAt=reason=>{if(rec===m&&m.state==='recording'){stopReason=reason;m.stop();}};
+  m.ondataavailable=ev=>{
+   if(ev.data.size){chunks.push(ev.data);bytes+=ev.data.size;}
+   if(bytes>=VOICE_STOP_BYTES)stopAt('size');
+   else if(take&&elapsed()>=VOICE_CAP_SECONDS)stopAt('time');
+  };
   m.onerror=()=>{failed=true;msg='Il microfono ha interrotto la registrazione. Il testo, se presente, resta in bozza.';};
   let timer=0, clock=0;
   m.onstop=async()=>{
@@ -323,13 +333,16 @@ async function record(){
     const blob=new Blob(chunks,{type:m.mimeType||'audio/webm'});
     if(failed||!blob.size||blob.size>cap)throw new Error('Vocale non salvato: nessun audio valido. La bozza di testo resta disponibile.');
     await add(target,'',blob);
+    if(own===target.project&&stopReason)msg=stopReason==='size'
+     ?'Vocale salvato sul dispositivo. Ho raggiunto il limite di dimensione.'
+     :'Vocale salvato sul dispositivo. Ho raggiunto il limite di 10 minuti.';
    }catch(err){msg=String(err.message||err);}
    finally{take=null;pending=false;rerender(true);}
   };
   m.start(1000);
   rec=m;take={anchor:target,started:performance.now()};
   pending=false;
-  timer=setTimeout(()=>{if(m.state!=='inactive')m.stop();},VOICE_CAP_SECONDS*1000);
+  timer=setTimeout(()=>stopAt('time'),VOICE_CAP_SECONDS*1000);
   clock=setInterval(clockTick,250);
   rerender(true);
  }catch(err){
