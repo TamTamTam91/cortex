@@ -6,7 +6,9 @@ const {esc:e}=X, reviewing=()=>/^#revisione(?:\/|$)/.test(location.hash);
 const dbname='cortex-review-v1', cap=32*1024*1024, iv=/^[A-Za-z0-9_-]{1,140}$/;
 let dbp, index=[], archive=null, own='', wanted='', busy='', msg='', queue=[], remoteNotes=[], checking=false, stale=false, rec=null, pending=false, mediaURLs=[], request=0, syncBusy=false;
 const drafts=new Map(), selections=new Map(), notesRead={at:0};
-const offlineRuns=new Map();
+const offlineRuns=new Map(), versionScroll=new Map();
+const phone=matchMedia('(max-width:640px)');
+
 const views=[['landing','Landing'],['social','Instagram'],['other','Altri contenuti']];
 function db(){
  if(!dbp) dbp=new Promise((ok,no)=>{
@@ -22,6 +24,18 @@ const parts=()=>location.hash.slice(1).split('/'), online=()=>navigator.onLine&&
 const bt=(cmd,label,extra='')=>'<button type="button" class="btn" data-cxr="'+cmd+'" '+extra+'>'+e(label)+'</button>';
 const url=(pid,kind,id)=>'#revisione'+(pid?'/'+encodeURIComponent(pid):'')+(kind?'/'+encodeURIComponent(kind):'')+(id?'/'+encodeURIComponent(id):'');
 const human=d=>/^[0-9]{4}-[0-9]{2}-[0-9]{2}/.test(d||'')?new Intl.DateTimeFormat('it-IT',{dateStyle:'medium',timeStyle:d.includes('T')?'short':undefined,timeZone:'Europe/Berlin'}).format(new Date(d.length===10?d+'T12:00:00Z':d)):'data non indicata';
+const timedISO=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
+function versionMeta(v){
+ const pr=v.provenance&&typeof v.provenance==='object'?v.provenance:{};
+ const when=[['Generata',pr.generatedAt],['Fonte',pr.sourceTimestamp]].find(([,t])=>typeof t==='string'&&timedISO.test(t)&&Number.isFinite(Date.parse(t)));
+ const day=typeof v.date==='string'&&/^\d{4}-\d{2}-\d{2}/.test(v.date)?v.date.slice(0,10):'';
+ const d=new Date(day+'T12:00:00Z');
+ const validDay=day&&Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===day;
+ const date=when?when[0]+': '+human(when[1]):validDay?human(day):'Data non registrata';
+ const family=typeof v.label==='string'?/^(Astra|Fable|Opus)(?=$|\s|[·:])/i.exec(v.label.trim())?.[1]:'';
+ const model=typeof pr.model==='string'?pr.model.trim().slice(0,100):'';
+ return {date,timeKnown:!!when,model:model|| (family?'Famiglia '+family:'Modello non registrato')};
+}
 const safe=(u)=>{try {const x=new URL(u);return x.protocol==='https:'?x.href:'';}catch{return '';}};
 const pe=(v)=>Number.isFinite(v)&&v>=0;
 function parse(raw){
@@ -78,11 +92,18 @@ function current(){
  const piece=pieces.find(p=>p.id===s.piece)||pieces[0];
  return {pid,cat,item,key,s,a,b,pieces,piece};
 }
+function selectedPane(c){
+ const second=!!c.b&&(phone.matches?c.s.phoneSecond:c.s.notePane==='b');
+ const v=second?c.b:c.a, other=second?c.a:c.b;
+ const matching=(v?.pieces||[]).find(p=>p.id===c.piece?.id);
+ return {pane:second?'b':'a',v,other,part:matching?.id||''};
+}
 function anchor(){
  const c=current();if(!c.item||!c.a)throw new Error('Apri una schermata prima di lasciare una nota.');
- const video=document.querySelector('[data-cxr-main] video');
+ const t=selectedPane(c);
+ const video=document.querySelector('[data-cxr-pane="'+t.pane+'"] video');
  return {project:c.pid,item:c.item.id,title:c.item.title,kind:c.item.kind,release:archive.data.release,
- version:c.a.id,versionLabel:c.a.label,compare:c.b?.id||'',compareLabel:c.b?.label||'',part:c.piece?.id||'',
+ version:t.v.id,versionLabel:t.v.label,compare:t.other?.id||'',compareLabel:t.other?.label||'',part:t.part,
  size:c.s.size,second:video&&pe(video.currentTime)?Math.round(video.currentTime*10)/10:null,
  audioFolder:archive.audioFolder};
 }
@@ -92,7 +113,7 @@ function renderVersion(v,c,primary){
  const part=(v.pieces||[]).find(p=>p.id===c.piece?.id);
  const p=c.item.kind==='landing'?v.sizes?.[c.s.size]:part?.image||v.poster;
  const link=safe(v.source);
- return '<article class="card cxr-version" '+(primary?'data-cxr-main':'')+'><div class="ch"><h3>'+e(v.label)+'</h3><span class="chip">'+e(v.id===c.item.latest?(stale?'Ultima nella copia':'Ultima registrata'):'Storico')+'</span></div><p class="sub">'+e(human(v.date))+'</p>'
+ return '<article class="card cxr-version" data-cxr-pane="'+(primary?'a':'b')+'" data-cxr-media-key="'+e(c.key+'|'+v.id)+'" '+(primary?'data-cxr-main':'')+'><div class="ch"><h3>'+(c.b?'<span class="cxr-pane-tag">'+(primary?'A':'B')+'</span> ':'')+e(v.label)+'</h3><span class="chip">'+e(v.id===c.item.latest?(stale?'Ultima nella copia':'Ultima registrata'):'Storico')+'</span></div>'
   +(img(p)?'<img class="cxr-media" src="'+p+'" alt="'+e(c.item.title+' · '+v.label)+'">':'')
   +(v.video&&iv.test(v.video)?'<div class="cxr-video" data-cxr-video="'+e(v.video)+'">'+bt('play','Carica video','data-file="'+e(v.video)+'"')+bt('video-offline','Salva video offline','data-file="'+e(v.video)+'"')+'</div>':'')
   +(!img(p)&&!v.video?'<p class="sub">Non presente in questa versione o in questo formato.</p>':'')
@@ -104,21 +125,38 @@ function noteRows(c){
  return xs.length?'<details class="card"><summary>'+xs.length+' note su questo contenuto</summary>'+xs.map(n=>'<section class="cxr-letter"><b>'+e(n.version+' '+n.part)+'</b><p>'+e(n.txt||'Nota vocale')+'</p><p class="sub">'+e(n.status==='sent'||!n.status?'Sincronizzata':'Sul dispositivo · da sincronizzare')+'</p>'+(n.cloud&&iv.test(n.cloud)?bt('listen','Ascolta','data-file="'+e(n.cloud)+'"'):n.local?bt('listen-local','Ascolta','data-id="'+e(n.id)+'"'):'')+'<div class="cxr-audio"></div></section>').join('')+'</details>':'';
 }
 const format=(n)=>n==='1440'?'Desktop 1440 px':n==='390'?'Telefono 390 px':n==='320'?'Compatto 320 px':n;
+function picker(c){
+ const compare=!!c.s.pickingB;
+ const disabled=rec||pending?' disabled':'';
+ const reversed=c.item.versions.slice().reverse();
+ const newer=reversed.find(v=>v.id===c.item.latest);
+ const opts=[newer,...reversed.filter(v=>v!==newer)].map(v=>{
+  const isA=v.id===c.a.id,isB=v.id===c.b?.id;
+  const active=compare?isB:isA;
+  const m=versionMeta(v);
+  return '<button type="button" class="cxr-vbtn" data-cxr="pick-version" data-version="'+e(v.id)+'" aria-pressed="'+(active?'true':'false')+'"'+disabled+(compare&&isA?' disabled':'')+'>'
+   +'<span class="cxr-vname">'+e(v.label)+'</span>'
+   +'<small>'+e(m.date)+'</small><small>'+e(m.model)+'</small>'
+   +(v.id===c.item.latest?'<span class="cxr-vlatest">'+(stale?'Ultima nella copia':'Ultima registrata')+'</span>':'')
+   +(isB&&!compare?'<span class="cxr-vlatest">Confronto</span>':'')+'</button>';
+ }).join('');
+ const compareBtn=c.item.versions.length>1?bt('pick-compare',compare?'Annulla':c.b?'Cambia confronto':'Confronta',disabled):'';
+ return '<section class="cxr-versions" aria-label="Versioni disponibili"><div class="cxr-version-bar"><div><h3>'+ (compare?'Scegli un confronto':'Versioni · '+c.item.versions.length)+'</h3>'
+  +'</div><div class="cxr-tools">'+compareBtn+(c.b?bt('remove-compare','Rimuovi confronto',disabled):'')+'</div></div>'
+  +'<div class="cxr-pick-track" role="group" aria-label="'+(compare?'Seleziona la seconda versione':'Scegli la versione')+'">'+opts+'</div>'+(c.item.versions.some(v=>!versionMeta(v).timeKnown)?'<p class="sub cxr-time-note">Per le versioni storiche l’ora può non essere disponibile.</p>':'')+'</section>';
+}
 function detailView(c){
- // Compose the same selected anchor into the text and voice paths.
- const vp=(xs,id)=>xs.map(v=>'<option value="'+e(v.id)+'" '+(v.id===id?'selected':'')+'>'+e(v.label+(v.id===c.item.latest?' · ultima registrata':''))+'</option>').join('');
  const sizes=c.item.kind==='landing'?[...new Set(c.item.versions.flatMap(v=>Object.keys(v.sizes||{})))].sort((a,b)=>a-b):[];
  const choose=(key,title,opts)=>'<label>'+title+'<select data-cxr-select="'+key+'">'+opts+'</select></label>';
- const qkey=[c.key,c.a.id,c.b?.id,c.piece?.id,c.s.size].join('|');
+ const target=selectedPane(c);
+ const qkey=[c.key,target.v.id,target.other?.id,target.part,c.s.size].join('|');
  const second=!!c.s.phoneSecond;
- return '<a href="'+url(c.pid,c.cat,c.item.kind==='reel'?'reel':'')+'">‹ Elenco</a><h2>'+e(c.item.title)+'</h2><div class="cxr-tools">'
-  +choose('primary','Versione',vp(c.item.versions.slice().reverse(),c.a.id))
-  +choose('secondary','Confronta con','<option value="">Nessuna</option>'+vp(c.item.versions.filter(x=>x.id!==c.a.id).slice().reverse(),c.b?.id))
+ return '<a href="'+url(c.pid,c.cat,c.item.kind==='reel'?'reel':'')+'">‹ Elenco</a><h2>'+e(c.item.title)+'</h2>'+picker(c)+'<div class="cxr-tools">'
   +(sizes.length?choose('size','Dimensione',sizes.map(z=>'<option '+(z===c.s.size?'selected ':'')+'value="'+e(z)+'">'+e(format(z))+'</option>').join('')):'')
   +(c.pieces.length?choose('piece','Tavola',c.pieces.map(z=>'<option '+(z.id===c.piece?.id?'selected ':'')+'value="'+e(z.id)+'">'+e(z.label||z.id)+'</option>').join('')):'')+'</div>'
-  +'<div class="cxr-dock">'+(c.b?bt('flip',second?'Mostra versione scelta':'Mostra confronto'):'')+bt('jump','Commenta questa schermata')+(!navigator.onLine?'<small>Offline · '+queue.filter(n=>n.status!=='sent').length+' in coda</small>':'')+'</div>'
+  +'<div class="cxr-dock">'+(c.b?bt('flip',second?'Mostra versione scelta':'Mostra confronto'):'')+bt('jump',c.b?'Commenta '+(target.pane==='a'?'A':'B'):'Commenta questa schermata')+(c.b?bt('pane-note',target.pane==='a'?'Commenta B':'Commenta A','data-pane="'+(target.pane==='a'?'b':'a')+'"'):'')+(!navigator.onLine?'<small>Offline · '+queue.filter(n=>n.status!=='sent').length+' in coda</small>':'')+'</div>'
   +'<div class="cxr-compare '+(c.b?'two':'')+(second?' cxr-second':'')+'">'+renderVersion(c.a,c,true)+renderVersion(c.b,c,false)+'</div>'
-  +'<section class="card" id="cxr-feedback"><h3>Lascia un commento</h3><p class="sub">Legato a '+e(c.item.id+' · '+c.a.label+(c.b?' ↔ '+c.b.label:'')+(c.piece?' · '+c.piece.id:'')+(c.s.size?' · '+format(c.s.size):''))+'</p>'
+  +'<section class="card" id="cxr-feedback"><h3>Lascia un commento</h3><p class="sub">Legato a '+e(c.item.id+' · '+target.v.label+(target.other?' ↔ '+target.other.label:'')+(target.part?' · '+target.part:'')+(c.s.size?' · '+format(c.s.size):''))+'</p>'
   +'<label for="cxr-text">Cosa tenere o cambiare?</label><textarea id="cxr-text" rows="3" maxlength="8000" data-draft="'+e(qkey)+'">'+e(drafts.get(qkey)||'')+'</textarea><div class="cxr-tools">'
   +bt('text','Salva nota')+bt(rec?'stop':'record',rec?'Ferma e salva il vocale':'Registra vocale')
   +(rec?'<span class="chip" role="status">Registrazione in corso · massimo 2 minuti</span>':'')+'</div><p class="sub">Salvataggio sul dispositivo. Quando Cortex è aperto e connesso, invia le note rimaste in coda.</p></section>'+noteRows(c);
@@ -150,7 +188,29 @@ function view(){
 let rendering=false;
 function rerender(){
  if(!reviewing()||rendering)return;
- rendering=true;try{ if(!rec){for(const x of mediaURLs)URL.revokeObjectURL(x);mediaURLs=[]; X.render();} else {const b=document.querySelector('[data-cxr="record"],[data-cxr="stop"]');if(b){b.dataset.cxr='stop';b.textContent='Ferma e salva il vocale';}} }finally{rendering=false;}
+ rendering=true;
+ try{
+  if(!rec){
+   const key=current().key, oldTrack=document.querySelector('.cxr-pick-track');
+   if(oldTrack&&oldTrack.dataset.cxrKey)versionScroll.set(oldTrack.dataset.cxrKey,oldTrack.scrollLeft);
+   const live=new Map(), kept=new Set();
+   for(const v of document.querySelectorAll('[data-cxr-media-key] video')){
+    const root=v.closest('[data-cxr-media-key]'), holder=v.closest('[data-cxr-video]');
+    if(root&&holder)live.set(root.dataset.cxrMediaKey+'|'+holder.dataset.cxrVideo,v);
+   }
+   X.render();
+   const track=document.querySelector('.cxr-pick-track');
+   if(track&&key){track.dataset.cxrKey=key;track.scrollLeft=versionScroll.get(key)||0;}
+   for(const root of document.querySelectorAll('[data-cxr-media-key]')){
+    const holder=root.querySelector('[data-cxr-video]');
+    const v=holder&&live.get(root.dataset.cxrMediaKey+'|'+holder.dataset.cxrVideo);
+    if(v){holder.append(v);kept.add(v.src);}
+   }
+   for(const v of live.values())if(!kept.has(v.src))v.pause();
+   for(const x of mediaURLs)if(!kept.has(x))URL.revokeObjectURL(x);
+   mediaURLs=mediaURLs.filter(x=>kept.has(x));
+  } else {const b=document.querySelector('[data-cxr="record"],[data-cxr="stop"]');if(b){b.dataset.cxr='stop';b.textContent='Ferma e salva il vocale';}}
+ }finally{rendering=false;}
 }
 async function add(target,text,blob,key){
  if(!text.trim()&&!blob)throw new Error('Scrivi o registra un commento prima di salvare.');
@@ -270,7 +330,32 @@ document.addEventListener('click',async ev=>{
  try{
   if(cmd==='refresh'){if(!rec)await select(true);}
   if(cmd==='jump')document.getElementById('cxr-feedback')?.scrollIntoView({block:'start',behavior:'smooth'});
-  if(cmd==='flip'&&!rec){const c=current();if(c.key){selections.set(c.key,{...c.s,phoneSecond:!c.s.phoneSecond});rerender();}}
+  if(!rec&&!pending&&['pick-version','pick-compare','remove-compare','flip','pane-note'].includes(cmd)){
+   const c=current();if(c.key){
+    const sel={...c.s};
+    if(cmd==='pick-version'){
+     const choice=c.item.versions.find(v=>v.id===b.dataset.version);
+     if(!choice)return;
+     if(sel.pickingB){
+      if(choice.id===c.a.id)return;
+      sel.secondary=choice.id;sel.pickingB=false;sel.phoneSecond=false;sel.notePane='a';
+     }else{
+      if(choice.id===c.b?.id)sel.secondary=c.a.id;
+      sel.primary=choice.id;sel.piece=c.piece?.id||'';sel.phoneSecond=false;sel.notePane='a';
+     }
+    }
+    if(cmd==='pick-compare')sel.pickingB=!sel.pickingB;
+    if(cmd==='remove-compare'){sel.secondary='';sel.phoneSecond=false;sel.pickingB=false;sel.notePane='a';}
+    if(cmd==='flip')sel.phoneSecond=!sel.phoneSecond;
+    if(cmd==='pane-note')sel.notePane=b.dataset.pane;
+    selections.set(c.key,sel);rerender();
+    if(cmd==='pick-version'){
+     const focus=Array.from(document.querySelectorAll('[data-cxr="pick-version"]')).find(el=>el.dataset.version===b.dataset.version);
+     focus?.focus({preventScroll:true});
+    }
+    if(cmd==='pane-note')document.getElementById('cxr-feedback')?.scrollIntoView({block:'start',behavior:'smooth'});
+   }
+  }
   if(cmd==='connect'){await window.cortexGoogle?.connect();return;}
   if(cmd==='offline-all')await saveOfflineAll();
   if(cmd==='clear'&&archive&&!offlineRuns.get(own)?.running){offlineRuns.delete(own);await del('archives',own);const d=await db();await new Promise((ok,no)=>{const t=d.transaction('media','readwrite');const q=t.objectStore('media').openCursor();q.onsuccess=()=>{const c=q.result;if(!c)return;if(String(c.key).startsWith(own+':'))c.delete();c.continue();};t.oncomplete=ok;t.onerror=()=>no(t.error);});archive.offline=false;msg='Copia offline rimossa. Le note in coda sono conservate.';rerender();}
@@ -292,6 +377,7 @@ document.addEventListener('click',async ev=>{
 });
 function routeUpdate(){if(rec&&rec.state!=='inactive')rec.stop();if(reviewing())select().catch(()=>{});}
 window.addEventListener('hashchange',routeUpdate);
+phone.addEventListener?.('change',()=>rerender());
 window.addEventListener('online',()=>{if(reviewing()){
  if(!X.S.mcp)X.S.mcp=window.cortexGoogle?.resumeIfValid()||null;
  select(true).catch(()=>{});sync().catch(()=>{});
