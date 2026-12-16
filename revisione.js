@@ -6,6 +6,7 @@ const {esc:e}=X, reviewing=()=>/^#revisione(?:\/|$)/.test(location.hash);
 const dbname='cortex-review-v1', cap=32*1024*1024, iv=/^[A-Za-z0-9_-]{1,140}$/;
 let dbp, index=[], archive=null, own='', wanted='', busy='', msg='', queue=[], remoteNotes=[], checking=false, stale=false, rec=null, pending=false, mediaURLs=[], request=0, syncBusy=false;
 const drafts=new Map(), selections=new Map(), notesRead={at:0};
+const offlineRuns=new Map();
 const views=[['landing','Landing'],['social','Instagram'],['other','Altri contenuti']];
 function db(){
  if(!dbp) dbp=new Promise((ok,no)=>{
@@ -132,7 +133,10 @@ function view(){
  if(!archive)return '<div class="cxr">'+head+info+(checking?'<p>Controllo l’indice…</p>':'')+bt('refresh','Riprova')+'</div>';
  const cats='<nav class="cxr-tools" aria-label="Tipo di materiale">'+views.map(([k,label])=>'<a class="btn" '+(cat===k?'aria-current="page"':'')+' href="'+url(pid,k)+'">'+label+'</a>').join('')+'</nav>';
  const selected=cat==='social'&&xid==='reel'?'reel':cat==='social'?'post':cat==='other'?'other':'landing';
- const controls='<div class="card cxr-meta"><div><b>'+e(archive.data.name)+' · '+e(archive.data.release)+'</b><p class="sub">'+e(stale?'Copia salvata; non posso verificare se è l’ultima.':checking?'Controllo in corso.':'Indice verificato '+human(new Date(archive.checked).toISOString()))+'</p></div><div class="cxr-tools">'+bt('refresh','Controlla aggiornamenti')+bt(archive.offline?'clear':'offline',archive.offline?'Rimuovi copia offline':'Salva per offline')+(waiting?bt('sync','Sincronizza note'):'')+(!X.S.mcp&&navigator.onLine?bt('connect','Entra con Google'):'')+'</div></div>';
+ const packing=offlineRuns.get(pid), packingHere=packing?.release===archive.data.release;
+ const hasReels=archive.data.items.some(i=>i.kind==='reel'&&i.versions.some(v=>v.video));
+ const packStatus=packingHere?'<p class="sub" role="status">'+e(packing.line)+'</p>':'';
+ const controls='<div class="card cxr-meta"><div><b>'+e(archive.data.name)+' · '+e(archive.data.release)+'</b><p class="sub">'+e(stale?'Copia salvata; non posso verificare se è l’ultima.':checking?'Controllo in corso.':'Indice verificato '+human(new Date(archive.checked).toISOString()))+'</p></div><div class="cxr-tools">'+bt('refresh','Controlla aggiornamenti')+(archive.offline?bt('clear','Rimuovi copia offline',packing?.running?'disabled':''):'')+bt('offline-all',packing?.running?'Download in corso…':hasReels?'Salva tutto per offline':'Salva per offline',packing?.running||!online()?'disabled':'')+(waiting?bt('sync','Sincronizza note'):'')+(!X.S.mcp&&navigator.onLine?bt('connect','Entra con Google'):'')+'</div>'+packStatus+'</div>';
  const formatNav=cat==='social'&&!c.item?'<nav class="cxr-tools" aria-label="Instagram"><a href="'+url(pid,cat)+'" class="btn" '+(selected==='post'?'aria-current="page"':'')+'>Post e caroselli</a><a href="'+url(pid,cat,'reel')+'" class="btn" '+(selected==='reel'?'aria-current="page"':'')+'>Reel</a></nav>':'';
  const list=archive.data.items.filter(i=>i.kind===selected).map(i=>{
   const v=i.versions.find(v=>v.id===i.latest);
@@ -209,12 +213,51 @@ async function record(){
  }catch(err){if(stream)stream.getTracks().forEach(t=>t.stop());rec=null;throw err;}
  finally{pending=false;}
 }
-async function media(id,store=false){
- const key=own+':'+id;let b=await get('media',key);
+async function media(id,store=false,project=own){
+ const key=project+':'+id;let b=await get('media',key);
  if(!b){if(!online())throw new Error('File non salvato offline. Aprilo con internet e salvalo prima.'); b=await X.call('Google Drive','get_media',{fileId:id},{cache:false});}
  if(!(b instanceof Blob)||!b.size)throw new Error('File non disponibile.');
  if(store){if(b.size>cap)throw new Error('File troppo grande da conservare offline.');await save('media',key,b);}
  return b;
+}
+async function saveOfflineAll(){
+ if(!archive||!online()||offlineRuns.get(own)?.running)return;
+ const data=archive, project=own, release=data.data.release;
+ const byId=new Map();
+ for(const i of data.data.items)if(i.kind==='reel')for(const v of i.versions)if(v.video&&!byId.has(v.video))byId.set(v.video,i.title+' · '+v.label);
+ const total=byId.size;
+ const run={release,running:true,line:'Preparo la copia offline…'};
+ offlineRuns.set(project,run);
+ const report=line=>{run.line=line;if(own===project&&archive?.data.release===release)rerender();};
+ try{
+  report('Preparo la copia offline…');
+  const cached=await get('archives',project);
+  if(own!==project||archive?.data.release!==release||!online())throw new Error('Il catalogo è cambiato o la connessione si è interrotta. Riprova.');
+  if(!cached||cached.data.release!==release)await save('archives',project,{...data,offline:true});
+  if(own===project&&archive?.data.release===release)archive.offline=true;
+  const persisted=await navigator.storage?.persist?.().catch(()=>false);
+  let done=0;const failures=[];const pending=[];
+  for(const [id,label] of byId){
+   try{
+    if(!iv.test(id))throw new Error('Riferimento video non valido');
+    const blob=await get('media',project+':'+id);
+    if(blob instanceof Blob&&blob.size>0)done++;else pending.push([id,label]);
+   }catch(err){failures.push([label,err.message||'Verifica offline non riuscita']);}
+  }
+  for(const [id,label] of pending){
+   if(!online())break;
+   report('Scarico i reel: '+done+' di '+total+' video salvati · consigliato Wi-Fi.');
+   try{await media(id,true,project);done++;}
+   catch(err){
+    failures.push([label,err.name==='QuotaExceededError'?'spazio insufficiente':err.message||'download non riuscito']);
+    if(err.name==='QuotaExceededError')break;
+   }
+  }
+  if(done===total)report(total?'Catalogo e '+total+' di '+total+' video salvati offline.'+(persisted?'':' Il browser può liberare lo spazio in caso di necessità.'):'Catalogo salvato offline.');
+  else report('Catalogo salvato. '+done+' di '+total+' video pronti offline. Riprova per i mancanti.'+
+   (failures.length?' Primo problema: '+failures[0].join(' · ').slice(0,200)+'.':''));
+ }catch(err){report('Copia offline non completata. '+(err.name==='QuotaExceededError'?'Spazio insufficiente sul dispositivo.':String(err.message||err).slice(0,140))+' I download precedenti non sono stati rimossi.');}
+ finally{run.running=false;if(own===project&&archive?.data.release===release)rerender();}
 }
 document.addEventListener('input',ev=>{const f=ev.target;if(f.id==='cxr-text')drafts.set(f.dataset.draft,f.value);});
 document.addEventListener('change',ev=>{
@@ -229,8 +272,8 @@ document.addEventListener('click',async ev=>{
   if(cmd==='jump')document.getElementById('cxr-feedback')?.scrollIntoView({block:'start',behavior:'smooth'});
   if(cmd==='flip'&&!rec){const c=current();if(c.key){selections.set(c.key,{...c.s,phoneSecond:!c.s.phoneSecond});rerender();}}
   if(cmd==='connect'){await window.cortexGoogle?.connect();return;}
-  if(cmd==='offline'&&archive){await save('archives',own,{...archive,offline:true});archive.offline=true;await navigator.storage?.persist?.().catch(()=>false);msg='Copia salvata per offline su questo dispositivo. I video si salvano singolarmente.';rerender();}
-  if(cmd==='clear'&&archive){await del('archives',own);const d=await db();await new Promise((ok,no)=>{const t=d.transaction('media','readwrite');const q=t.objectStore('media').openCursor();q.onsuccess=()=>{const c=q.result;if(!c)return;if(String(c.key).startsWith(own+':'))c.delete();c.continue();};t.oncomplete=ok;t.onerror=()=>no(t.error);});archive.offline=false;msg='Copia offline rimossa. Le note in coda sono conservate.';rerender();}
+  if(cmd==='offline-all')await saveOfflineAll();
+  if(cmd==='clear'&&archive&&!offlineRuns.get(own)?.running){offlineRuns.delete(own);await del('archives',own);const d=await db();await new Promise((ok,no)=>{const t=d.transaction('media','readwrite');const q=t.objectStore('media').openCursor();q.onsuccess=()=>{const c=q.result;if(!c)return;if(String(c.key).startsWith(own+':'))c.delete();c.continue();};t.oncomplete=ok;t.onerror=()=>no(t.error);});archive.offline=false;msg='Copia offline rimossa. Le note in coda sono conservate.';rerender();}
   if(cmd==='text'&&!rec){const f=document.querySelector('#cxr-text');await add(anchor(),f?.value||'',null,f?.dataset.draft);}
   if(cmd==='record')await record();
   if(cmd==='stop'&&rec?.state!=='inactive')rec?.stop();
