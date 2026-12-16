@@ -6,8 +6,8 @@ const {esc:e}=X, reviewing=()=>/^#revisione(?:\/|$)/.test(location.hash);
 const dbname='cortex-review-v1', cap=32*1024*1024, iv=/^[A-Za-z0-9_-]{1,140}$/;
 let dbp, index=[], archive=null, own='', wanted='', busy='', msg='', queue=[], remoteNotes=[], checking=false, stale=false, rec=null, pending=false, mediaURLs=[], request=0, syncBusy=false;
 const drafts=new Map(), selections=new Map(), notesRead={at:0};
-const offlineRuns=new Map(), versionScroll=new Map();
-const phone=matchMedia('(max-width:640px)');
+const offlineRuns=new Map(), versionScroll=new Map(), openReviewTools=new Set();
+const phone=matchMedia('(max-width:760px)');
 
 const views=[['landing','Landing'],['social','Instagram'],['other','Altri contenuti']];
 function db(){
@@ -114,7 +114,7 @@ function renderVersion(v,c,primary){
  const p=c.item.kind==='landing'?v.sizes?.[c.s.size]:part?.image||v.poster;
  const link=safe(v.source);
  return '<article class="card cxr-version" data-cxr-pane="'+(primary?'a':'b')+'" data-cxr-media-key="'+e(c.key+'|'+v.id)+'" '+(primary?'data-cxr-main':'')+'><div class="ch"><h3>'+(c.b?'<span class="cxr-pane-tag">'+(primary?'A':'B')+'</span> ':'')+e(v.label)+'</h3><span class="chip">'+e(v.id===c.item.latest?(stale?'Ultima nella copia':'Ultima registrata'):'Storico')+'</span></div>'
-  +(img(p)?'<img class="cxr-media" src="'+p+'" alt="'+e(c.item.title+' · '+v.label)+'">':'')
+   +(img(p)?'<button type="button" class="cxr-zoom" data-cxr="zoom" aria-label="Ingrandisci anteprima '+e(v.label)+'"><img class="cxr-media" src="'+p+'" alt="'+e(c.item.title+' · '+v.label)+'"></button>':'')
   +(v.video&&iv.test(v.video)?'<div class="cxr-video" data-cxr-video="'+e(v.video)+'">'+bt('play','Carica video','data-file="'+e(v.video)+'"')+bt('video-offline','Salva video offline','data-file="'+e(v.video)+'"')+'</div>':'')
   +(!img(p)&&!v.video?'<p class="sub">Non presente in questa versione o in questo formato.</p>':'')
   +(link?'<a href="'+e(link)+'" target="_blank" rel="noopener noreferrer">Apri la fonte ↗</a>':'')+'</article>';
@@ -137,30 +137,50 @@ function picker(c){
   return '<button type="button" class="cxr-vbtn" data-cxr="pick-version" data-version="'+e(v.id)+'" aria-pressed="'+(active?'true':'false')+'"'+disabled+(compare&&isA?' disabled':'')+'>'
    +'<span class="cxr-vname">'+e(v.label)+'</span>'
    +'<small>'+e(m.date)+'</small><small>'+e(m.model)+'</small>'
-   +(v.id===c.item.latest?'<span class="cxr-vlatest">'+(stale?'Ultima nella copia':'Ultima registrata')+'</span>':'')
-   +(isB&&!compare?'<span class="cxr-vlatest">Confronto</span>':'')+'</button>';
+   +(v.id===c.item.latest?'<span class="cxr-vlatest cxr-vlatest-small" aria-label="'+(stale?'Ultima nella copia':'Ultima registrata')+'">Ultima</span>':'')
+   +(isB&&!compare?'<span class="cxr-vlatest cxr-vlatest-small">B</span>':'')+'</button>';
  }).join('');
  const compareBtn=c.item.versions.length>1?bt('pick-compare',compare?'Annulla':c.b?'Cambia confronto':'Confronta',disabled):'';
  return '<section class="cxr-versions" aria-label="Versioni disponibili"><div class="cxr-version-bar"><div><h3>'+ (compare?'Scegli un confronto':'Versioni · '+c.item.versions.length)+'</h3>'
   +'</div><div class="cxr-tools">'+compareBtn+(c.b?bt('remove-compare','Rimuovi confronto',disabled):'')+'</div></div>'
   +'<div class="cxr-pick-track" role="group" aria-label="'+(compare?'Seleziona la seconda versione':'Scegli la versione')+'">'+opts+'</div>'+(c.item.versions.some(v=>!versionMeta(v).timeKnown)?'<p class="sub cxr-time-note">Per le versioni storiche l’ora può non essere disponibile.</p>':'')+'</section>';
 }
-function detailView(c){
+const mic='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 10.5v1a7 7 0 0 0 14 0v-1M12 18.5V22m-3 0h6"/></svg>';
+const stopIcon='<svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
+const voiceLabel=()=>rec?'Ferma e salva il vocale':'Commento vocale';
+function voiceDock(c,target){
+ const n=queue.filter(q=>q.status!=='sent').length;
+ const context=[c.b?target.pane.toUpperCase():'',target.v.label,target.part?'tavola '+target.part:''].filter(Boolean).join(' · ');
+ return '<div class="cxr-review-dock" role="group" aria-label="Commenti alla versione visibile">'
+ +'<div class="cxr-dock-meta"><span data-cxr-dock-target title="'+e(context)+'">'+e(context)+'</span>'
+ +'<span class="cxr-dock-status" role="status">'+e(msg||(n?n+' in coda'+(!navigator.onLine?' · Offline':''):!navigator.onLine?'Offline':'') )+'</span></div>'
+ +'<div class="cxr-review-actions"><button type="button" class="cxr-record" data-cxr="'+(rec?'stop':'record')+'">'+(rec?stopIcon:mic)+'<span>'+voiceLabel()+'</span></button>'
+ +bt('jump','Scrivi')+'</div></div>';
+}
+function detailView(c,controls,info){
  const sizes=c.item.kind==='landing'?[...new Set(c.item.versions.flatMap(v=>Object.keys(v.sizes||{})))].sort((a,b)=>a-b):[];
- const choose=(key,title,opts)=>'<label>'+title+'<select data-cxr-select="'+key+'">'+opts+'</select></label>';
+ const choose=(key,title,opts)=>'<label><span class="cxr-filter-name">'+title+'</span><select data-cxr-select="'+key+'" aria-label="'+title+'">'+opts+'</select></label>';
  const target=selectedPane(c);
  const qkey=[c.key,target.v.id,target.other?.id,target.part,c.s.size].join('|');
  const second=!!c.s.phoneSecond;
- return '<a href="'+url(c.pid,c.cat,c.item.kind==='reel'?'reel':'')+'">‹ Elenco</a><h2>'+e(c.item.title)+'</h2>'+picker(c)+'<div class="cxr-tools">'
+ const routeLabel=c.item.kind==='landing'?'Landing':c.item.kind==='reel'?'Reel':c.item.kind==='post'?'Post':'Revisione';
+ return '<div class="cxr cxr-focus">'
+  +'<header class="cxr-focus-head"><a class="cxr-back" href="'+url(c.pid,c.cat,c.item.kind==='reel'?'reel':'')+'" aria-label="Torna all’elenco '+routeLabel+'">‹ '+routeLabel+'</a><h1>'+e(c.item.title)+'</h1>'
+  +'<details class="cxr-review-tools" data-cxr-tools="'+e(c.key)+'" '+(openReviewTools.has(c.key)?'open':'')+'><summary>Opzioni</summary><div class="cxr-tools-panel">'+controls+info+'</div></details></header>'
+  +picker(c)
+  +'<div class="cxr-tools cxr-focus-filters">'
   +(sizes.length?choose('size','Dimensione',sizes.map(z=>'<option '+(z===c.s.size?'selected ':'')+'value="'+e(z)+'">'+e(format(z))+'</option>').join('')):'')
-  +(c.pieces.length?choose('piece','Tavola',c.pieces.map(z=>'<option '+(z.id===c.piece?.id?'selected ':'')+'value="'+e(z.id)+'">'+e(z.label||z.id)+'</option>').join('')):'')+'</div>'
-  +'<div class="cxr-dock">'+(c.b?bt('flip',second?'Mostra versione scelta':'Mostra confronto'):'')+bt('jump',c.b?'Commenta '+(target.pane==='a'?'A':'B'):'Commenta questa schermata')+(c.b?bt('pane-note',target.pane==='a'?'Commenta B':'Commenta A','data-pane="'+(target.pane==='a'?'b':'a')+'"'):'')+(!navigator.onLine?'<small>Offline · '+queue.filter(n=>n.status!=='sent').length+' in coda</small>':'')+'</div>'
+  +(c.pieces.length?choose('piece','Tavola',c.pieces.map(z=>'<option '+(z.id===c.piece?.id?'selected ':'')+'value="'+e(z.id)+'">'+e(z.label||z.id)+'</option>').join('')):'')
+  +(c.b?bt('flip',second?'Mostra versione scelta':'Mostra confronto'):'')
+  +(c.b?bt('pane-note',target.pane==='a'?'Commenta B':'Commenta A','data-pane="'+(target.pane==='a'?'b':'a')+'"'):'')
+  +'</div>'
   +'<div class="cxr-compare '+(c.b?'two':'')+(second?' cxr-second':'')+'">'+renderVersion(c.a,c,true)+renderVersion(c.b,c,false)+'</div>'
-  +'<section class="card" id="cxr-feedback"><h3>Lascia un commento</h3><p class="sub">Legato a '+e(c.item.id+' · '+target.v.label+(target.other?' ↔ '+target.other.label:'')+(target.part?' · '+target.part:'')+(c.s.size?' · '+format(c.s.size):''))+'</p>'
+  +voiceDock(c,target)
+  +'<details class="card cxr-written" id="cxr-feedback"><summary>Commento scritto</summary><p class="sub">Legato a '+e(c.item.id+' · '+target.v.label+(target.other?' ↔ '+target.other.label:'')+(target.part?' · '+target.part:'')+(c.s.size?' · '+format(c.s.size):''))+'</p>'
   +'<label for="cxr-text">Cosa tenere o cambiare?</label><textarea id="cxr-text" rows="3" maxlength="8000" data-draft="'+e(qkey)+'">'+e(drafts.get(qkey)||'')+'</textarea><div class="cxr-tools">'
-  +bt('text','Salva nota')+bt(rec?'stop':'record',rec?'Ferma e salva il vocale':'Registra vocale')
-  +(rec?'<span class="chip" role="status">Registrazione in corso · massimo 2 minuti</span>':'')+'</div><p class="sub">Salvataggio sul dispositivo. Quando Cortex è aperto e connesso, invia le note rimaste in coda.</p></section>'+noteRows(c);
+  +bt('text','Salva nota')+'</div><p class="sub">La nota si salva sul dispositivo. Quando Cortex è aperto e connesso, la invia.</p></details>'+noteRows(c)+'</div>';
 }
+
 function view(){
  if(!reviewing())return '';
  const [_,pid,kind,xid]=parts(), cat=kind||'landing', c=current();
@@ -175,7 +195,8 @@ function view(){
  const hasReels=archive.data.items.some(i=>i.kind==='reel'&&i.versions.some(v=>v.video));
  const packStatus=packingHere?'<p class="sub" role="status">'+e(packing.line)+'</p>':'';
  const controls='<div class="card cxr-meta"><div><b>'+e(archive.data.name)+' · '+e(archive.data.release)+'</b><p class="sub">'+e(stale?'Copia salvata; non posso verificare se è l’ultima.':checking?'Controllo in corso.':'Indice verificato '+human(new Date(archive.checked).toISOString()))+'</p></div><div class="cxr-tools">'+bt('refresh','Controlla aggiornamenti')+(archive.offline?bt('clear','Rimuovi copia offline',packing?.running?'disabled':''):'')+bt('offline-all',packing?.running?'Download in corso…':hasReels?'Salva tutto per offline':'Salva per offline',packing?.running||!online()?'disabled':'')+(waiting?bt('sync','Sincronizza note'):'')+(!X.S.mcp&&navigator.onLine?bt('connect','Entra con Google'):'')+'</div>'+packStatus+'</div>';
- const formatNav=cat==='social'&&!c.item?'<nav class="cxr-tools" aria-label="Instagram"><a href="'+url(pid,cat)+'" class="btn" '+(selected==='post'?'aria-current="page"':'')+'>Post e caroselli</a><a href="'+url(pid,cat,'reel')+'" class="btn" '+(selected==='reel'?'aria-current="page"':'')+'>Reel</a></nav>':'';
+ if(c.item)return detailView(c,controls,info);
+ const formatNav=cat==='social'?'<nav class="cxr-tools" aria-label="Instagram"><a href="'+url(pid,cat)+'" class="btn" '+(selected==='post'?'aria-current="page"':'')+'>Post e caroselli</a><a href="'+url(pid,cat,'reel')+'" class="btn" '+(selected==='reel'?'aria-current="page"':'')+'>Reel</a></nav>':'';
  const list=archive.data.items.filter(i=>i.kind===selected).map(i=>{
   const v=i.versions.find(v=>v.id===i.latest);
   const thumb=i.kind==='landing'?img(v?.sizes?.['390']||v?.sizes?.['1440']||v?.sizes?.['320']):img(v?.pieces?.[0]?.image||v?.poster);
@@ -183,7 +204,7 @@ function view(){
    +(thumb?'<div class="cxr-tile-image"><img loading="lazy" decoding="async" src="'+thumb+'" alt=""></div>':'')
    +'<div class="cxr-tile-label"><b>'+e(i.title)+'</b><span class="sub">'+i.versions.length+' versioni · '+e(v?.label||i.latest)+'</span><span class="cxr-open">Apri storico ›</span></div></a>';
  }).join('');
- return '<div class="cxr">'+head+controls+info+cats+formatNav+(c.item?detailView(c):'<div class="cxr-grid cxr-gallery">'+(list||'<p class="sub">Nessun contenuto di questo tipo nell’indice.</p>')+'</div>')+'</div>';
+ return '<div class="cxr">'+head+controls+info+cats+formatNav+'<div class="cxr-grid cxr-gallery">'+(list||'<p class="sub">Nessun contenuto di questo tipo nell’indice.</p>')+'</div></div>';
 }
 let rendering=false;
 function rerender(){
@@ -192,6 +213,10 @@ function rerender(){
  try{
   if(!rec){
    const key=current().key, oldTrack=document.querySelector('.cxr-pick-track');
+   const oldTools=document.querySelector('[data-cxr-tools]');
+   if(oldTools){if(oldTools.open)openReviewTools.add(oldTools.dataset.cxrTools);else openReviewTools.delete(oldTools.dataset.cxrTools);}
+   const written=document.querySelector('#cxr-feedback[open] [data-draft]')?.dataset.draft;
+
    if(oldTrack&&oldTrack.dataset.cxrKey)versionScroll.set(oldTrack.dataset.cxrKey,oldTrack.scrollLeft);
    const live=new Map(), kept=new Set();
    for(const v of document.querySelectorAll('[data-cxr-media-key] video')){
@@ -200,6 +225,7 @@ function rerender(){
    }
    X.render();
    const track=document.querySelector('.cxr-pick-track');
+   if(written&&document.querySelector('#cxr-feedback [data-draft]')?.dataset.draft===written)document.getElementById('cxr-feedback').open=true;
    if(track&&key){track.dataset.cxrKey=key;track.scrollLeft=versionScroll.get(key)||0;}
    for(const root of document.querySelectorAll('[data-cxr-media-key]')){
     const holder=root.querySelector('[data-cxr-video]');
@@ -209,7 +235,11 @@ function rerender(){
    for(const v of live.values())if(!kept.has(v.src))v.pause();
    for(const x of mediaURLs)if(!kept.has(x))URL.revokeObjectURL(x);
    mediaURLs=mediaURLs.filter(x=>kept.has(x));
-  } else {const b=document.querySelector('[data-cxr="record"],[data-cxr="stop"]');if(b){b.dataset.cxr='stop';b.textContent='Ferma e salva il vocale';}}
+  } else {
+   const b=document.querySelector('.cxr-record');if(b){b.dataset.cxr='stop';b.innerHTML=stopIcon+'<span>'+voiceLabel()+'</span>';}
+   const t=document.querySelector('.cxr-dock-status');if(t)t.textContent='Registrazione in corso';
+   document.querySelectorAll('.cxr-focus [data-cxr-select],.cxr-focus [data-cxr="pick-version"],.cxr-focus [data-cxr="pick-compare"],.cxr-focus [data-cxr="remove-compare"],.cxr-focus [data-cxr="flip"],.cxr-focus [data-cxr="pane-note"]').forEach(el=>{el.disabled=true;});
+  }
  }finally{rendering=false;}
 }
 async function add(target,text,blob,key){
@@ -217,7 +247,7 @@ async function add(target,text,blob,key){
  const n={...target,id:'CXR-'+crypto.randomUUID(),date:new Date().toISOString(),text:text.trim(),audio:blob||null,status:'waiting'};
  await save('notes',n.id,n);
  if(key)drafts.delete(key);const f=document.querySelector('#cxr-text');if(f&&f.dataset.draft===key)f.value='';
- queue=(await all('notes')).filter(x=>x.project===own);msg='Nota salvata su questo dispositivo.';rerender();
+ queue=(await all('notes')).filter(x=>x.project===own);msg=blob?'Vocale salvato sul dispositivo.':'Nota salvata sul dispositivo.';rerender();
  if(online())sync().catch(()=>{});
 }
 function b64(b){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=()=>no(r.error);r.readAsDataURL(b);});}
@@ -257,7 +287,9 @@ async function sync(){return navigator.locks?navigator.locks.request('cortex-rev
 async function record(){
  if(pending||rec)return;
  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw new Error('Il microfono non è disponibile qui. Puoi usare la nota di testo.');
- const f=document.getElementById('cxr-text'), target=anchor(), key=f?.dataset.draft;
+ const target=anchor();
+ msg='';
+ const dockStatus=document.querySelector('.cxr-dock-status');if(dockStatus)dockStatus.textContent='Apro il microfono…';
  pending=true;let stream;
  try{
   stream=await navigator.mediaDevices.getUserMedia({audio:true});
@@ -268,9 +300,9 @@ async function record(){
   m.ondataavailable=ev=>{if(ev.data.size)chunks.push(ev.data);};
   m.onerror=()=>{failed=true;msg='Il microfono ha interrotto la registrazione. Il testo, se presente, resta in bozza.';};
   const timer=setTimeout(()=>{if(m.state!=='inactive')m.stop();},120000);
-  m.onstop=async()=>{clearTimeout(timer);stream.getTracks().forEach(t=>t.stop());rec=null;try{const blob=new Blob(chunks,{type:m.mimeType||'audio/webm'});if(failed||!blob.size||blob.size>cap)throw new Error('Vocale non salvato: nessun audio valido. La bozza di testo resta disponibile.');await add(target,(drafts.get(key)||f?.value||''),blob,key);}catch(err){msg=String(err.message||err);rerender();}};
+  m.onstop=async()=>{clearTimeout(timer);stream.getTracks().forEach(t=>t.stop());rec=null;try{const blob=new Blob(chunks,{type:m.mimeType||'audio/webm'});if(failed||!blob.size||blob.size>cap)throw new Error('Vocale non salvato: nessun audio valido. La bozza di testo resta disponibile.');await add(target,'',blob);}catch(err){msg=String(err.message||err);rerender();}};
   m.start(1000);rerender();
- }catch(err){if(stream)stream.getTracks().forEach(t=>t.stop());rec=null;throw err;}
+ }catch(err){if(stream)stream.getTracks().forEach(t=>t.stop());rec=null;throw new Error(err.name==='NotAllowedError'?'Microfono non autorizzato. Consentilo oppure usa Scrivi.':String(err.message||err));}
  finally{pending=false;}
 }
 async function media(id,store=false,project=own){
@@ -329,7 +361,19 @@ document.addEventListener('click',async ev=>{
  const b=ev.target.closest('[data-cxr]');if(!b||b.disabled)return; const cmd=b.dataset.cxr;
  try{
   if(cmd==='refresh'){if(!rec)await select(true);}
-  if(cmd==='jump')document.getElementById('cxr-feedback')?.scrollIntoView({block:'start',behavior:'smooth'});
+  if(cmd==='jump'){
+   const f=document.getElementById('cxr-feedback');
+   if(f){f.open=true;f.scrollIntoView({block:'start',behavior:'smooth'});f.querySelector('textarea')?.focus({preventScroll:true});}
+  }
+  if(cmd==='zoom'){
+   const im=b.querySelector('img');if(!im||!img(im.src))return;
+   const d=document.createElement('dialog');d.className='cxr-zoom-dialog';d.setAttribute('aria-label','Anteprima ingrandita'); 
+   const copy=im.cloneNode(false);copy.removeAttribute('class');
+   const form=document.createElement('form');form.method='dialog';
+   const close=document.createElement('button');close.type='submit';close.className='btn';close.textContent='Chiudi';form.append(close);d.append(form,copy);
+   d.addEventListener('close',()=>{d.remove();if(b.isConnected)b.focus({preventScroll:true});},{once:true});
+   document.body.append(d);d.showModal();return;
+  }
   if(!rec&&!pending&&['pick-version','pick-compare','remove-compare','flip','pane-note'].includes(cmd)){
    const c=current();if(c.key){
     const sel={...c.s};
@@ -353,7 +397,7 @@ document.addEventListener('click',async ev=>{
      const focus=Array.from(document.querySelectorAll('[data-cxr="pick-version"]')).find(el=>el.dataset.version===b.dataset.version);
      focus?.focus({preventScroll:true});
     }
-    if(cmd==='pane-note')document.getElementById('cxr-feedback')?.scrollIntoView({block:'start',behavior:'smooth'});
+    if(cmd==='pane-note')document.querySelector('.cxr-record')?.focus({preventScroll:true});
    }
   }
   if(cmd==='connect'){await window.cortexGoogle?.connect();return;}
