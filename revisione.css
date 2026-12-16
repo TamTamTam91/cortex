@@ -111,3 +111,12 @@ body:has(.cxr) .claude-go{display:none}
  .cxr-focus .cxr-filter-name{display:none}
 }
 
+
+/* One recording stays active when the visible version changes. */
+.cxr-review-dock.cxr-is-recording{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}
+.cxr-is-recording .cxr-dock-meta{column-gap:5px}
+.cxr-is-recording .cxr-dock-status,.cxr-record-time{color:var(--bad);font-weight:770;white-space:nowrap;flex:none}
+.cxr-record-time{font-variant-numeric:tabular-nums;font-size:.73rem}
+.cxr-focus [aria-disabled=true]{opacity:.64;cursor:default}
+.cxr-review-actions button:disabled{opacity:.64;cursor:default}
+
