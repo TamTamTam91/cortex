@@ -28,6 +28,7 @@ function mount(){
   <span id="cxl-clock" hidden></span>
   <button class="btn" id="cxl-comments" type="button" disabled>Commenti</button>
   <button class="btn" id="cxl-full" type="button">Schermo intero</button>
+  <button class="btn" id="cxl-prev" type="button" disabled title="Solo revisione: non conta come esercizio svolto" style="border-color:currentColor;font-weight:750"><span aria-hidden="true">←</span> Pagina precedente</button>
   <button class="btn" id="cxl-next" type="button" disabled title="Solo revisione: non conta come esercizio svolto" style="border-color:currentColor;font-weight:750">Pagina successiva <span aria-hidden="true">→</span></button>
   <span id="cxl-location">Carico il corso…</span>
  </div>
@@ -60,7 +61,8 @@ function mount(){
  el('save').onclick=saveText;
  el('sync').onclick=async()=>{if(!online()){say('La rete o l’accesso a Google mancano: le note restano sul dispositivo.');return;}say('Sincronizzo…');await R.sync();await refreshNotes();if(!notes.some(n=>n.status!=='sent'))say('Note sincronizzate.');else say('Ci sono ancora note in coda.');};
  el('full').onclick=toggleFull;
- el('next').onclick=nextReviewPage;
+ el('prev').onclick=()=>moveReviewPage('prev');
+ el('next').onclick=()=>moveReviewPage('next');
  el('retry').onclick=()=>openCourse(true);
  el('login').onclick=()=>window.cortexGoogle?.connect();
  el('back').onclick=ev=>{if(take||pending||recovery){ev.preventDefault();say('Prima ferma e salva il vocale, poi torna al progetto.');}};
@@ -127,33 +129,41 @@ function target(){
   return {path:u.pathname,lab:lab||null,step:k?.id||null,page:k?.pagina||null,view:lab?'':u.hash||u.search,label};
  }catch{return null;}
 }
-// Use the pinned course's review index, not its student completion controls.
-function reviewDestination(t){
+// The review index lists all steps, and the guide reports its own page count.
+function reviewNavigation(t){
  if(!t?.lab)return null;
  try{
   const w=frame.contentWindow.document.getElementById('course').contentWindow;
   const kit=w.Kit?.revisione, current=kit?.corrente();
   if(!current)return null;
-  let step=current.id,page=current.pagina+1;
-  if(current.pagina>=current.pagine){
-   const parts=kit.indice(), pos=parts.findIndex(p=>p.id===current.id);
-   if(pos<0||!parts[pos+1])return null;
-   step=parts[pos+1].id;page=1;
-  }
-  return {w,kit,step,page};
+  const list=kit.indice(), pos=list.findIndex(p=>p.id===current.id);
+  if(pos<0)return null;
+  return {w,kit,current,pos,total:list.length,
+   prev:current.pagina>1?[current.id,current.pagina-1]:pos>0?[list[pos-1].id,999]:null,
+   next:current.pagina<current.pagine?[current.id,current.pagina+1]:list[pos+1]?[list[pos+1].id,1]:null};
  }catch{return null;}
 }
-function nextReviewPage(){
- const next=reviewDestination(target());
- if(!next){tick();return;}
- const {w,kit,step,page}=next;
- const control=w.document.getElementById('review-next');
- if(kit.attiva&&control&&!control.disabled){control.click();tick();return;}
- const u=new URL(w.__LY_location.href);
- for(const key of ['da','revisione','passo','pagina'])u.searchParams.delete(key);
- u.searchParams.set('revisione','1');u.searchParams.set('passo',step);
- if(page!==1)u.searchParams.set('pagina',String(page));
- w.__LY_location.assign(u);
+function moveReviewPage(dir){
+ const nav=reviewNavigation(target()), dest=nav?.[dir];
+ if(!dest){tick();return;}
+ const {w,kit}=nav;
+ const address=(step,page)=>{
+  const u=new URL(w.__LY_location.href);
+  for(const key of ['da','revisione','passo','pagina'])u.searchParams.delete(key);
+  u.searchParams.set('revisione','1');u.searchParams.set('passo',step);
+  if(page!==1)u.searchParams.set('pagina',String(page));
+  return u;
+ };
+ if(kit.attiva){
+  if(kit.vai(...dest)){
+   const c=kit.corrente();
+   w.__LY_history.replaceState(w.__LY_history.state,'',address(c.id,c.pagina));
+   tick();
+  }
+ }else{
+  el('prev').disabled=true;el('next').disabled=true;
+  w.__LY_location.assign(address(...dest));
+ }
 }
 function mark(t,kind){
  if(!take||!t||take.events.length>=240)return;
@@ -170,9 +180,16 @@ function tick(){
   if(take?.mode==='track')mark(t,'pagina');
   if(el('dialog').open)draw();
  }
- const next=reviewDestination(t), nextButton=el('next');
- nextButton.disabled=!next;
- nextButton.title=next?'Solo revisione: non conta come esercizio svolto':t?.lab?'Ultima schermata del laboratorio':'Apri un laboratorio per sfogliare le schermate';
+ const nav=reviewNavigation(t);
+ for(const [id,end] of [['prev','Prima'],['next','Ultima']]){
+  const button=el(id),enabled=!!nav?.[id];
+  button.disabled=!enabled;
+  button.title=enabled?'Solo revisione: non conta come esercizio svolto':t?.lab?end+' schermata del laboratorio':'Apri un laboratorio per sfogliare le schermate';
+ }
+ if(t){
+  const label=nav?t.label+' · schermata '+(nav.pos+1)+'/'+nav.total:t.label;
+  if(el('location').textContent!==label){set('location',label);el('location').title=label;}
+ }
  el('record').disabled=!!pending||(!recovery&&(!take&&!t));
  el('comments').disabled=!t&&!notes.length;
  el('mode').disabled=!!take||!!pending||!!recovery;
