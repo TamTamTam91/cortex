@@ -28,6 +28,7 @@ function mount(){
   <span id="cxl-clock" hidden></span>
   <button class="btn" id="cxl-comments" type="button" disabled>Commenti</button>
   <button class="btn" id="cxl-full" type="button">Schermo intero</button>
+  <button class="btn" id="cxl-next" type="button" disabled title="Solo revisione: non conta come esercizio svolto" style="border-color:currentColor;font-weight:750">Pagina successiva <span aria-hidden="true">→</span></button>
   <span id="cxl-location">Carico il corso…</span>
  </div>
  <p id="cxl-status" role="status"></p>
@@ -59,6 +60,7 @@ function mount(){
  el('save').onclick=saveText;
  el('sync').onclick=async()=>{if(!online()){say('La rete o l’accesso a Google mancano: le note restano sul dispositivo.');return;}say('Sincronizzo…');await R.sync();await refreshNotes();if(!notes.some(n=>n.status!=='sent'))say('Note sincronizzate.');else say('Ci sono ancora note in coda.');};
  el('full').onclick=toggleFull;
+ el('next').onclick=nextReviewPage;
  el('retry').onclick=()=>openCourse(true);
  el('login').onclick=()=>window.cortexGoogle?.connect();
  el('back').onclick=ev=>{if(take||pending||recovery){ev.preventDefault();say('Prima ferma e salva il vocale, poi torna al progetto.');}};
@@ -125,6 +127,34 @@ function target(){
   return {path:u.pathname,lab:lab||null,step:k?.id||null,page:k?.pagina||null,view:lab?'':u.hash||u.search,label};
  }catch{return null;}
 }
+// Use the pinned course's review index, not its student completion controls.
+function reviewDestination(t){
+ if(!t?.lab)return null;
+ try{
+  const w=frame.contentWindow.document.getElementById('course').contentWindow;
+  const kit=w.Kit?.revisione, current=kit?.corrente();
+  if(!current)return null;
+  let step=current.id,page=current.pagina+1;
+  if(current.pagina>=current.pagine){
+   const parts=kit.indice(), pos=parts.findIndex(p=>p.id===current.id);
+   if(pos<0||!parts[pos+1])return null;
+   step=parts[pos+1].id;page=1;
+  }
+  return {w,kit,step,page};
+ }catch{return null;}
+}
+function nextReviewPage(){
+ const next=reviewDestination(target());
+ if(!next){tick();return;}
+ const {w,kit,step,page}=next;
+ const control=w.document.getElementById('review-next');
+ if(kit.attiva&&control&&!control.disabled){control.click();tick();return;}
+ const u=new URL(w.__LY_location.href);
+ for(const key of ['da','revisione','passo','pagina'])u.searchParams.delete(key);
+ u.searchParams.set('revisione','1');u.searchParams.set('passo',step);
+ if(page!==1)u.searchParams.set('pagina',String(page));
+ w.__LY_location.assign(u);
+}
 function mark(t,kind){
  if(!take||!t||take.events.length>=240)return;
  const e={ms:Math.max(0,Math.round(now()-take.started)),kind,target:t};
@@ -140,6 +170,9 @@ function tick(){
   if(take?.mode==='track')mark(t,'pagina');
   if(el('dialog').open)draw();
  }
+ const next=reviewDestination(t), nextButton=el('next');
+ nextButton.disabled=!next;
+ nextButton.title=next?'Solo revisione: non conta come esercizio svolto':t?.lab?'Ultima schermata del laboratorio':'Apri un laboratorio per sfogliare le schermate';
  el('record').disabled=!!pending||(!recovery&&(!take&&!t));
  el('comments').disabled=!t&&!notes.length;
  el('mode').disabled=!!take||!!pending||!!recovery;
