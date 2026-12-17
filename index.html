@@ -277,14 +277,30 @@ button.dt:hover{background:var(--soft)}
 .hpins,.pdesc{display:none}.pband{height:30px;width:10px}
 .next{padding:16px}.nt{font-size:19px}
 }
+
+/* Desktop review focus: the sidebar stays mounted so review sessions remain untouched. */
+.cx-sidebar-switch[hidden],.cx-sidebar-strip[hidden]{display:none!important}
+.cx-sidebar-switch{display:none}
+@media(min-width:761px){
+  .cx-sidebar-switch{display:inline-flex;align-items:center;gap:7px;min-height:36px;width:max-content;max-width:100%;padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink2);font-size:13px;font-weight:600}
+  .cx-sidebar-switch:hover{background:var(--soft);color:var(--ink)}
+  .cx-sidebar-strip{display:none}
+  .shell[data-sidebar-collapsed]{flex-direction:column}
+  .shell[data-sidebar-collapsed] #cx-sidebar{display:none}
+  .shell[data-sidebar-collapsed] .cx-sidebar-strip{display:flex;align-items:center;min-height:44px;padding:3px 14px;position:sticky;top:0;z-index:5;flex:none;background:var(--side);border-bottom:1px solid var(--line)}
+  .shell[data-sidebar-collapsed] #view{max-width:none;padding-inline:clamp(16px,2.4vw,36px)}
+  .shell[data-sidebar-collapsed] .cxr-dock{top:47px}
+  .shell[data-sidebar-collapsed] .cxl:not([hidden]):not(:fullscreen):not(.cxl-wide){height:calc(100dvh - 44px);flex:none}
+}
 </style>
 <link rel="stylesheet" href="revisione.css">
 <link rel="stylesheet" href="lean-review.css">
 </head>
 <body>
 <div class="shell">
-<aside aria-label="Navigazione">
+<aside id="cx-sidebar" aria-label="Navigazione">
   <a class="brand" href="#oggi"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="#0F1115"/><circle cx="9" cy="10" r="2.4" fill="#fff"/><circle cx="19" cy="9" r="2.4" fill="#8B85FF"/><circle cx="14" cy="19" r="2.4" fill="#fff"/><path d="M9 10L19 9M9 10L14 19M19 9L14 19" stroke="#fff" stroke-width="1.2" opacity=".6"/></svg><span><b>Cortex</b><small>Il cervello di Giacomo</small></span></a>
+  <button type="button" class="cx-sidebar-switch" id="cx-sidebar-hide" aria-controls="cx-sidebar" aria-expanded="true"><span aria-hidden="true">‹</span> Nascondi barra</button>
   <nav class="nav" id="nav">
     <a href="#oggi" data-v="oggi">Oggi</a>
     <a href="#cose" data-v="cose">Le tue cose <span class="n" id="n-cose"></span></a>
@@ -301,8 +317,32 @@ button.dt:hover{background:var(--soft)}
   <div class="plist"><div class="lbl">Progetti</div><div id="plist" class="nav"></div></div>
   <div class="health" id="health"><span><span class="ld"></span> Collegamento a Google…</span></div>
 </aside>
+<div class="cx-sidebar-strip" id="cx-sidebar-strip" hidden><button type="button" class="cx-sidebar-switch" id="cx-sidebar-show" aria-controls="cx-sidebar" aria-expanded="false"><span aria-hidden="true">›</span> Mostra barra</button></div>
 <main id="view"><p class="sub"><span class="ld"></span> Carico Cortex…</p></main>
 </div>
+<script>
+(() => {
+  const sidebar = document.getElementById('cx-sidebar');
+  const shell = sidebar.parentElement;
+  const strip = document.getElementById('cx-sidebar-strip');
+  const hide = document.getElementById('cx-sidebar-hide');
+  const show = document.getElementById('cx-sidebar-show');
+  const key = 'cortex.sidebar.collapsed';
+  function setCollapsed(collapsed, moveFocus) {
+    shell.toggleAttribute('data-sidebar-collapsed', collapsed);
+    strip.hidden = !collapsed;
+    hide.setAttribute('aria-expanded', String(!collapsed));
+    show.setAttribute('aria-expanded', String(!collapsed));
+    if (moveFocus) {
+      try { localStorage.setItem(key, collapsed ? '1' : '0'); } catch {}
+      (collapsed ? show : hide).focus({preventScroll:true});
+    }
+  }
+  try { setCollapsed(localStorage.getItem(key) === '1', false); } catch {}
+  hide.addEventListener('click', () => setCollapsed(true, true));
+  show.addEventListener('click', () => setCollapsed(false, true));
+})();
+</script>
 <nav class="tabbar" id="tabbar" aria-label="Sezioni">
   <a href="#oggi" data-t="oggi"><i aria-hidden="true">◉</i>Oggi</a>
   <a href="#cose" data-t="cose"><i aria-hidden="true">☰</i>Le tue cose</a>
