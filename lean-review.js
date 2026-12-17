@@ -1,0 +1,264 @@
+/* Private Drive course, shared Cortex review sync. No course data belongs in this repo. */
+(()=>{
+'use strict';
+const X=window.CX,R=window.CortexReview?.lean;if(!X||!R)return;
+const route=()=>/^#revisione\/LL(?:\/(?:corso|landing))?\/?$/.test(location.hash);
+const RELEASE='LEAN-YB-V15', VERSION='V15', PROJECT='LL';
+const SHA='d0ca57c074f115d00ae648b3c8beb6515a67282573a0c89860d4bbcdcc19ed6d';
+const ID=/^[A-Za-z0-9_-]{1,140}$/;
+const VOICE_SECS=600, VOICE_BYTES=3700000;
+const clock=sec=>Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
+const key=x=>x ? [x.path,x.step,x.page,x.view].join('|'):'';
+let root,frame,source,sourceURL,current,loadState='',take,pending=false,recovery,notes=[],notesEpoch=0,localURLs=[],failed=0,lastSync=0;
+const el=id=>root?.querySelector('#cxl-'+id);
+const set=(id,t)=>{const a=el(id);if(a)a.textContent=t;};
+const say=t=>{set('status',t);if(el('dialog')?.open)set('dialog-status',t);};
+const online=()=>navigator.onLine&&!!X.S.mcp;
+const now=()=>performance.now();
+
+function mount(){
+ if(root)return;
+ root=document.createElement('section');root.className='cxl';root.hidden=true;root.id='cxl-workspace';root.setAttribute('aria-label','Revisione del corso Lean Up');
+ root.innerHTML=`
+ <div class="cxl-controls" aria-label="Comandi della revisione">
+  <a class="btn" id="cxl-back" href="#p-LL">← Progetto Lean-up</a><strong class="cxl-toplabel">Revisione · V15</strong>
+  <select id="cxl-mode" aria-label="Modalità vocale"><option value="pin">Questa pagina</option><option value="track">Segui il percorso</option></select>
+  <button class="btn" id="cxl-record" type="button" disabled>🎙 Registra</button>
+  <button class="btn" id="cxl-mark" type="button" hidden>Segna punto</button>
+  <span id="cxl-clock" hidden></span>
+  <button class="btn" id="cxl-comments" type="button" disabled>Commenti</button>
+  <button class="btn" id="cxl-full" type="button">Schermo intero</button>
+  <span id="cxl-location">Carico il corso…</span>
+ </div>
+ <p id="cxl-status" role="status"></p>
+ <div class="cxl-stage">
+  <div class="cxl-error" id="cxl-opening">
+   <strong id="cxl-open-title">Revisione Lean Up</strong>
+   <span id="cxl-open-note">Apro la copia privata del corso…</span>
+   <button class="btn" id="cxl-retry" type="button" hidden>Riprova</button>
+   <button class="btn" id="cxl-login" type="button" hidden>Entra con Google</button>
+  </div>
+  <iframe class="cxl-frame" id="cxl-frame" title="Lean Up · Yellow Belt V15" sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer" hidden></iframe>
+ </div>
+ <dialog class="cxl-dialog" id="cxl-dialog" aria-labelledby="cxl-dialog-title">
+  <header><h2 id="cxl-dialog-title">Commenti di revisione</h2><button class="btn" id="cxl-close" type="button">Chiudi</button></header>
+  <p id="cxl-anchor"></p><p>I commenti salvati si sincronizzano su Drive quando sei online. Il vocale resta un audio, non viene trascritto automaticamente.</p>
+  <label for="cxl-text">Commento scritto</label><textarea id="cxl-text" maxlength="16000"></textarea>
+  <button class="btn" id="cxl-save" type="button">Salva testo</button> <span id="cxl-dialog-status" role="status"></span>
+  <footer><label>Mostra <select id="cxl-filter" aria-label="Mostra commenti"><option value="page">Questa pagina</option><option value="all">Tutti</option></select></label><button class="btn" id="cxl-sync" type="button">Sincronizza note</button></footer>
+  <ul id="cxl-list"></ul>
+ </dialog>`;
+ document.getElementById('view').after(root);
+ frame=el('frame'); frame.addEventListener('load',tick);
+ el('record').onclick=()=>recovery?saveTake(recovery):take?stop():start();
+ el('mark').onclick=()=>{const t=target();if(t&&take){mark(t,'punto');say('Punto segnato: '+t.label);}};
+ el('comments').onclick=()=>{const d=el('dialog');if(!d.open)d.showModal();draw();refreshNotes();};
+ el('close').onclick=()=>el('dialog').close();
+ el('dialog').addEventListener('close',clearAudio);
+ el('filter').onchange=draw;
+ el('save').onclick=saveText;
+ el('sync').onclick=async()=>{if(!online()){say('La rete o l’accesso a Google mancano: le note restano sul dispositivo.');return;}say('Sincronizzo…');await R.sync();await refreshNotes();if(!notes.some(n=>n.status!=='sent'))say('Note sincronizzate.');else say('Ci sono ancora note in coda.');};
+ el('full').onclick=toggleFull;
+ el('retry').onclick=()=>openCourse(true);
+ el('login').onclick=()=>window.cortexGoogle?.connect();
+ el('back').onclick=ev=>{if(take||pending||recovery){ev.preventDefault();say('Prima ferma e salva il vocale, poi torna al progetto.');}};
+ document.addEventListener('fullscreenchange',fullLabel);
+ document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&root.classList.contains('cxl-wide')&&!el('dialog').open){root.classList.remove('cxl-wide');fullLabel();}});
+}
+function opening(note,retry=false,login=false){
+ el('opening').hidden=false;set('open-note',note);el('retry').hidden=!retry;el('login').hidden=!login;el('frame').hidden=true;
+}
+function toggleFull(){
+ if(document.fullscreenElement===root){document.exitFullscreen().catch(()=>{});return;}
+ if(root.classList.contains('cxl-wide')){root.classList.remove('cxl-wide');fullLabel();return;}
+ function maximize(){if(!route())return;root.classList.add('cxl-wide');fullLabel();say('Finestra ingrandita. Il browser non offre lo schermo intero.');}
+ if(root.requestFullscreen)root.requestFullscreen().catch(maximize);else maximize();
+}
+function fullLabel(){
+ const on=document.fullscreenElement===root||root.classList.contains('cxl-wide');
+ set('full',on?'Esci da schermo intero':'Schermo intero');el('full').setAttribute('aria-pressed',String(on));
+}
+async function openCourse(force=false){
+ if(!route()||loadState==='loading'||sourceURL&&!force)return;
+ if(!online()){
+  if(!sourceURL)opening(navigator.onLine?'Accedi a Google per aprire il corso privato.':'Per aprire il corso per la prima volta serve una connessione.',false,navigator.onLine);
+  return;
+ }
+ if(loadState==='error'&&!force&&now()-failed<10000)return;
+ loadState='loading';opening('Apro la copia privata del corso…');set('location','Carico il corso…');
+ try{
+  const rows=await X.readTab('REVISIONI_INDICE',true);
+  const a=rows.filter(v=>v.Progetto===PROJECT);
+  const v=a[0];
+  if(a.length!==1||!v||v.Edizione!==RELEASE||!ID.test(v.Indice_Drive)||!ID.test(v.Cartella_audio))throw new Error('La revisione del corso non è ancora configurata.');
+  const raw=await X.call('Google Drive','get_media',{fileId:v.Indice_Drive},{cache:false});
+  if(!(raw instanceof Blob)||raw.size<1024||raw.size>24*1024*1024)throw new Error('La copia del corso non ha un formato valido.');
+  const bytes=await raw.arrayBuffer();
+  const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+  if(sha!==SHA)throw new Error('Copia non verificata: non la apro.');
+  if(!route()){loadState='';return;}
+  if(sourceURL)URL.revokeObjectURL(sourceURL);
+  source={audioFolder:v.Cartella_audio};sourceURL=URL.createObjectURL(new Blob([bytes],{type:'text/html;charset=utf-8'}));
+  // The trusted, SHA-pinned bundle has a nested iframe and requires same origin to run.
+  // Never run arbitrary Drive HTML. The course itself has connect-src 'none'.
+  frame.src=sourceURL;frame.hidden=false;el('opening').hidden=true;loadState='loaded';
+  say('Puoi navigare e registrare senza interrompere il vocale.');
+  refreshNotes();R.sync().catch(()=>{});
+ }catch(err){
+  loadState='error';failed=now();source=null;set('location','Corso non aperto');
+  if(route())opening((err.message||'Accesso non riuscito').slice(0,200),true,!X.S.mcp);
+ }
+}
+function target(){
+ try{
+  if(!source||!sourceURL)return null;
+  const w=frame.contentWindow,d=w.LeanOffline.diagnostics();
+  if(!d.ready||!d.route)return null;
+  const u=new URL(d.route,'https://offline.invalid');
+  const lab=u.pathname.match(/\/lab(\d+)/)?.[1];
+  const inner=w.document.getElementById('course').contentWindow;
+  const k=inner.Kit?.revisione?.corrente?.();
+  if(lab&&!k)return null;
+  const h=inner.document.querySelector('#scena h2,#guida h2,main h1,h1');
+  const title=lab?(inner.YB_INDEX_V15?.[String(Number(lab))]?.[k.id]||h?.textContent?.trim()||k.id||'Apertura'):(h?.textContent?.trim()||'Mappa');
+  const label=(lab?'Lab '+lab+' · ':'')+String(title).slice(0,100)+(k?.pagine>1?' · p. '+k.pagina:'');
+  return {path:u.pathname,lab:lab||null,step:k?.id||null,page:k?.pagina||null,view:lab?'':u.hash||u.search,label};
+ }catch{return null;}
+}
+function mark(t,kind){
+ if(!take||!t||take.events.length>=240)return;
+ const e={ms:Math.max(0,Math.round(now()-take.started)),kind,target:t};
+ const tail=take.events.at(-1);
+ if(kind==='pagina'&&tail?.kind==='pagina'&&key(tail.target)===key(t))return;
+ take.events.push(e);
+}
+function tick(){
+ if(!root||root.hidden)return;
+ const t=target();
+ if(t&&key(t)!==key(current)){
+  current=t;set('location',t.label);el('location').title=t.label;
+  if(take?.mode==='track')mark(t,'pagina');
+  if(el('dialog').open)draw();
+ }
+ el('record').disabled=!!pending||(!recovery&&(!take&&!t));
+ el('comments').disabled=!t&&!notes.length;
+ el('mode').disabled=!!take||!!pending||!!recovery;
+ if(take){
+  const sec=Math.min(VOICE_SECS,Math.floor((now()-take.started)/1000));
+  set('clock','REC '+clock(sec)+' / 10:00');
+  if(sec>=VOICE_SECS)stop('time');
+ }
+}
+function note(t,mode,references,text,audio,audioFolder){
+ const tid=String(t.step||'mappa').replace(/[^A-Za-z0-9_-]/g,'-').slice(0,90)||'page';
+ return {project:PROJECT,item:'YB-'+(t.lab?'L'+t.lab:'MAP')+'-'+tid,title:t.label,kind:'course',release:RELEASE,version:VERSION,compare:'',part:t.page==null?'':String(t.page),size:'',second:null,audioFolder,text,audio,
+  references:{schema:1,mode,target:t,points:references||[]}};
+}
+async function start(){
+ if(take||pending||recovery||!source)return;
+ const anchor=target();
+ if(!anchor||!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){say('Microfono non disponibile qui. Puoi usare un commento scritto.');return;}
+ const mode=el('mode').value,audioFolder=source.audioFolder;
+ pending=true;tick();say('Apro il microfono…');let stream,m;
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  if(!route()){stream.getTracks().forEach(x=>x.stop());return;}
+  const format=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus'].find(x=>MediaRecorder.isTypeSupported?.(x));
+  try{m=new MediaRecorder(stream,{...(format?{mimeType:format}:{}),audioBitsPerSecond:48000});}catch{m=new MediaRecorder(stream);}
+  const s={m,stream,mode,anchor,started:now(),events:[],chunks:[],size:0,audioFolder,stopWhy:''};
+  take=s;mark(anchor,'inizio');const here=target();if(mode==='track'&&here&&key(here)!==key(anchor))mark(here,'pagina');
+  m.ondataavailable=ev=>{if(ev.data.size){s.chunks.push(ev.data);s.size+=ev.data.size;}if(s.size>=VOICE_BYTES&&take===s)stop('size');};
+  m.onerror=()=>{if(take===s){say('Il microfono si è interrotto. Provo a salvare l’audio ricevuto.');stop('error');}};
+  m.onstop=async()=>{
+   clearTimeout(s.timer);stream.getTracks().forEach(x=>x.stop());if(take===s)take=null;
+   const audio=new Blob(s.chunks,{type:m.mimeType||'audio/webm'});
+   el('clock').hidden=true;el('mark').hidden=true;
+   if(!audio.size){pending=false;set('record','🎙 Registra');say('Non è stato ricevuto audio. Nessun commento salvato.');tick();return;}
+   await saveTake({...note(anchor,mode,s.events,'',audio,audioFolder),stopWhy:s.stopWhy});
+  };
+  m.start(750);s.timer=setTimeout(()=>{if(take===s)stop('time');},VOICE_SECS*1000);
+  el('clock').hidden=false;el('mark').hidden=false;set('record','■ Ferma e salva');
+  say(mode==='track'?'Vocale continuo: i cambi di schermata vengono segnati.':'Vocale ancorato alla schermata iniziale. Puoi continuare a navigare.');
+ }catch(err){
+  if(take?.m===m)take=null;stream?.getTracks().forEach(x=>x.stop());
+  say(err.name==='NotAllowedError'?'Microfono non autorizzato. Consentilo e riprova.':'Microfono non disponibile. Riprova in Chrome o Edge.');
+ }finally{pending=false;tick();}
+}
+function stop(why=''){
+ if(!take||take.m.state!=='recording')return;
+ if(take.mode==='track'){const t=target();if(t&&key(t)!==key(current))mark(t,'pagina');}
+ take.stopWhy=why;pending=true;tick();say('Salvo il vocale…');take.m.stop();
+}
+async function saveTake(data){
+ pending=true;tick();
+ try{
+  const {stopWhy,...n}=data;await R.add(n);recovery=null;set('record','🎙 Registra');
+  say(stopWhy==='time'?'Vocale salvato. Hai raggiunto il limite di 10 minuti.':stopWhy==='size'?'Vocale salvato. Hai raggiunto il limite di dimensione.':'Vocale salvato. Si sincronizza quando sei online.');
+  await refreshNotes();
+ }catch{recovery=data;say('Salvataggio locale non riuscito. L’audio è ancora qui: riprova prima di chiudere.');set('record','Riprova salvataggio');}
+ finally{pending=false;tick();}
+}
+async function saveText(){
+ const area=el('text'),t=target(),s=area.value.trim();if(!source||!t||!s)return;
+ el('save').disabled=true;
+ try{await R.add(note(t,'text',[],s,null,source.audioFolder));area.value='';say('Commento scritto salvato.');await refreshNotes();}
+ catch{say('Salvataggio non riuscito. Il testo è ancora qui.');}
+ finally{el('save').disabled=false;}
+}
+async function refreshNotes(){
+ const seq=++notesEpoch;
+ try{
+  const result=await R.list();if(seq!==notesEpoch)return;
+  notes=result.filter(n=>n.release===RELEASE).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  set('comments','Commenti'+(notes.length?' ('+notes.length+')':''));
+  if(el('dialog')?.open)draw();
+ }catch{/* no comments removed on transient failure */}
+}
+function clearAudio(){for(const u of localURLs)URL.revokeObjectURL(u);localURLs=[];}
+function draw(){
+ const t=target()||current,$list=el('list'),mode=el('filter').value;
+ const n=t&&source&&note(t,'text',[],'',null,source.audioFolder);
+ set('anchor',t?t.label:'Nessuna schermata aperta');
+ $list.replaceChildren();clearAudio();el('save').disabled=!n;
+ const list=notes.filter(x=>mode==='all'||(x.references?.target?key(x.references.target)===key(t)||x.references.points?.some?.(p=>key(p.target)===key(t)):(n&&x.item===n.item&&String(x.part)===n.part)));
+ if(!list.length){const li=document.createElement('li');li.textContent='Nessun commento per questa selezione.';$list.append(li);}
+ for(const x of list){
+  const li=document.createElement('li'),head=document.createElement('strong'),meta=document.createElement('small');
+  head.textContent=x.title;meta.textContent=[x.references?.mode==='track'?'Percorso':x.references?.mode==='pin'?'Questa pagina':'Nota scritta',new Date(x.date).toLocaleString('it-IT'),x.status==='sent'?'Sincronizzato':'Sul dispositivo'].join(' · ');
+  li.append(head,meta);
+  if(x.text){const p=document.createElement('p');p.textContent=x.text;li.append(p);}
+  if(x.audio||x.cloud){
+   const b=document.createElement('button');b.type='button';b.className='btn';b.textContent='Ascolta il vocale';li.append(b);
+   b.onclick=async()=>{b.disabled=true;try{const blob=await R.audio(x);if(!b.isConnected)return;const a=document.createElement('audio');a.controls=true;a.preload='metadata';a.src=URL.createObjectURL(blob);localURLs.push(a.src);b.replaceWith(a);}catch{say('Non riesco ad aprire il vocale. Riprova quando sei online.');b.disabled=false;}};
+  }
+  if(Array.isArray(x.references?.points)&&x.references.points.length>1){
+   const d=document.createElement('details'),h=document.createElement('summary'),ol=document.createElement('ol');h.textContent='Riferimenti nel vocale';d.append(h,ol);li.append(d);
+   for(const p of x.references.points){const a=document.createElement('li');a.textContent=clock(Math.floor(p.ms/1000))+' · '+p.target.label;ol.append(a);}
+  }
+  $list.append(li);
+ }
+}
+function after(){
+ const visible=route();
+ if(!visible&&!root)return;
+ if(visible)mount();
+ document.body.classList.toggle('cxl-active',visible);root.hidden=!visible;
+ if(!visible){
+  if(take)stop('leave');
+  if(el('dialog').open)el('dialog').close();
+  if(document.fullscreenElement===root)document.exitFullscreen().catch(()=>{});
+  root.classList.remove('cxl-wide');fullLabel();return;
+ }
+ if(!sourceURL&&!['loading','error'].includes(loadState))openCourse();
+ if(online()&&Date.now()-lastSync>15000){lastSync=Date.now();R.sync().catch(()=>{});}
+ tick();
+}
+window.CortexLeanReview={after,recording:()=>!!take||pending||!!recovery};
+window.addEventListener('hashchange',after);
+window.addEventListener('online',()=>{if(!route())return;if(!sourceURL)openCourse(true);if(!take&&!pending)R.sync().catch(()=>{});});
+window.addEventListener('offline',()=>{if(route()&&source)say('Sei offline: puoi continuare sul corso aperto. I commenti restano sul dispositivo fino alla sincronizzazione.');});
+window.addEventListener('cortex:lean-notes',()=>{if(route())refreshNotes();});
+window.addEventListener('beforeunload',ev=>{if(take||pending||recovery){ev.preventDefault();ev.returnValue='';}});
+setInterval(tick,160);
+after();
+})();
