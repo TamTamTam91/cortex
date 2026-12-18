@@ -14,7 +14,7 @@ function validPreview(p){
 function landingInfo(c,v){
  if(archive?.data.release!=='BALAEN-C1-R4-PRIVATA'||c.pid!=='NH'||c.item?.kind!=='landing'||!Object.hasOwn(landingSections,c.item.id)||!v)return null;
  if(archive?.landingCandidate?.version===v.id&&validPreview(archive.landingCandidate.preview))return archive.landingCandidate.preview;
- if(c.item.id==='L01'&&validPreview(v.whalePreview))return v.whalePreview;
+ if((c.item.id==='L01'||v.id==='r63-approved-whale')&&validPreview(v.whalePreview))return v.whalePreview;
  if(v.id==='opus-r4-18dic'&&iv.test(archive.previewId||''))return {id:archive.previewId,bytes:3262880,sha:'8a86b638e90e2f859e66dd8bdd6ddb6392dc41ef762f13a7505823dc86650957'};
  return null;
 }
@@ -43,6 +43,15 @@ function addWhaleCandidates(base,raw){
   return {id:o.id,label:'R6.2 · Balena '+(i+1),date:d.date,provenance:d.provenance,sizes:o.sizes,whalePreview:o.preview};
  });
  return {...base,items:base.items.map(i=>i===target?{...i,latest:opts[0].id,versions:[...i.versions,...opts]}:i)};
+}
+
+const approvedWhaleEd='BALAEN-R63-20261218';
+function addApprovedWhale(base,raw){
+ const d=JSON.parse(raw), ids=['L01','L05','L09','L10'], sizeKeys=['320','390','1440'];
+ if(d?.schema!==1||d.project!=='NH'||d.release!==approvedWhaleEd||d.base!==base.release||!validPreview(d.preview)
+   ||!d.items||Object.keys(d.items).length!==ids.length||!ids.every(id=>base.items.some(i=>i.kind==='landing'&&i.id===id)&&sizeKeys.every(k=>img(d.items[id]?.sizes?.[k]))))throw Error('Indice balena approvata non valido.');
+ const version='r63-approved-whale';
+ return {...base,items:base.items.map(i=>!ids.includes(i.id)?i:{...i,latest:version,versions:[...i.versions,{id:version,edition:approvedWhaleEd,label:'R6.3 · Megattera approvata',date:d.date,provenance:d.provenance,sizes:d.items[i.id].sizes,whalePreview:d.preview}]})};
 }
 
 const offlineRuns=new Map(), versionScroll=new Map(), openReviewTools=new Set();
@@ -129,8 +138,9 @@ async function select(force=false){
    const row=index.find(x=>x.Progetto===pid);
    if(row){
     const whaleId=pid==='NH'&&iv.test(row.Prove_Balena||'')?row.Prove_Balena:'';
+    const approvedId=pid==='NH'&&iv.test(row.Balena_approvata||'')?row.Balena_approvata:'';
     const nextCandidateId=pid==='NH'&&iv.test(row.Candidata_Landing||'')?row.Candidata_Landing:'';
-    const changed=!c||c.fileId!==row.Indice_Drive||c.data.release!==row.Edizione||(c.whaleId||'')!==whaleId||(c.candidateId||'')!==nextCandidateId;
+    const changed=!c||c.fileId!==row.Indice_Drive||c.data.release!==row.Edizione||(c.whaleId||'')!==whaleId||(c.approvedWhaleId||'')!==approvedId||(c.candidateId||'')!==nextCandidateId;
     const data=changed?parse((await X.call('Google Drive','read_file_content',{fileId:row.Indice_Drive},{cache:false})).fileContent):c.data;
     if(epoch!==request||(take&&onTakeCard()))return;
     if(data.project!==pid||row.Edizione!==data.release)throw new Error('L’edizione in Drive non coincide con quella dichiarata.');
@@ -156,8 +166,16 @@ async function select(force=false){
       appliedWhaleId=whaleId;
      }catch(err){msg='Le prove della balena non sono ancora disponibili. Riprova.';}
     }
+    let mountedWhale=changed?'':c.approvedWhaleId||'';
+    if(approvedId&&changed){
+     try{
+      const fixture=await X.call('Google Drive','read_file_content',{fileId:approvedId},{cache:false});
+      combined=addApprovedWhale(combined,fixture.fileContent);
+      mountedWhale=approvedId;
+     }catch(err){msg='Non riesco ad aprire la versione con la megattera approvata. Riprova.';}
+    }
     if(epoch!==request||(take&&onTakeCard()))return;
-    archive={data:combined,whaleId:appliedWhaleId,fileId:row.Indice_Drive,audioFolder:row.Cartella_audio,previewId:iv.test(row.Anteprima_Drive)?row.Anteprima_Drive:'',landingCandidate,candidateId:landingCandidate?(landingCandidate===c?.landingCandidate?c.candidateId:augment):'',checked:Date.now(),offline:!!c};
+    archive={data:combined,approvedWhaleId:mountedWhale,whaleId:appliedWhaleId,fileId:row.Indice_Drive,audioFolder:row.Cartella_audio,previewId:iv.test(row.Anteprima_Drive)?row.Anteprima_Drive:'',landingCandidate,candidateId:landingCandidate?(landingCandidate===c?.landingCandidate?c.candidateId:augment):'',checked:Date.now(),offline:!!c};
     if(c) try{await save('archives',pid,archive)}catch{archive.offline=false;msg='La copia offline non è stata aggiornata. Libera spazio e risalva.';}
     stale=false;
    } else {msg='Non c’è ancora un indice verificato per questo progetto.';}
@@ -188,7 +206,7 @@ function anchor(){
  const c=current();if(!c.item||!c.a)throw new Error('Apri una schermata prima di lasciare una nota.');
  const t=selectedPane(c);
  const video=document.querySelector('[data-cxr-pane="'+t.pane+'"] video');
- return {project:c.pid,item:c.item.id,title:c.item.title,kind:c.item.kind,release:archive.data.release,
+ return {project:c.pid,item:c.item.id,title:c.item.title,kind:c.item.kind,release:t.v.edition||archive.data.release,
  version:t.v.id,versionLabel:t.v.label,compare:t.other?.id||'',compareLabel:t.other?.label||'',part:t.part,
  size:c.s.size,second:video&&pe(video.currentTime)?Math.round(video.currentTime*10)/10:null,
  audioFolder:archive.audioFolder};
@@ -301,7 +319,7 @@ function view(){
  const head='<div class="cxr-top"><a href="'+url('')+'">Tutti i progetti</a><a href="'+(pid?'#p-'+e(pid)+'/materiali':'#oggi')+'">'+(pid?'Materiali e approvazioni':'Oggi')+'</a></div><h1>Revisione</h1>';
  const info='<div class="cxr-status" role="status">'+(msg?'<p>'+e(msg)+'</p>':'')+(busy?'<p>'+e(busy)+'</p>':'')+(waiting?'<p>'+waiting+(waiting===1?' nota conservata':' note conservate')+' su questo dispositivo, da inviare.</p>':'')+'</div>';
  const nhLatest=index.find(x=>x.Progetto==='NH'&&iv.test(x.Pacchetto_R6||''));
- if(!pid)return '<div class="cxr">'+head+info+'<p class="sub">Confronta le versioni e lascia un commento sul punto che stai guardando.</p><div class="cxr-grid">'+index.filter(p=>!['HAB-FABLE','HAB-X1','HAB-X1-ARTE','LL-C1'].includes(p.Progetto)).map(p=>'<a class="card" href="'+projectReview(p.Progetto)+'"><b>'+e(p.Progetto==='NH'?'BALÆN · Revisione':p.Titolo||p.Progetto)+'</b><span>'+e(p.offline?'Salvato su questo dispositivo':'Apri revisione')+'</span>'+(p.Progetto==='NH'?'':topicBadge(cardRelease(p),priorCard(p)))+'</a>').join('')+index.map(deliveryLink).join('')+(nhLatest&&iv.test(nhLatest.Pacchetto_R61||'')?'<a class="card" href="'+url('NH','r6')+'"><b>BALÆN R6 · Consegna originale di Claude</b><span>Archivio privato</span></a>':'')+'</div>'+(checking?'<p>Controllo l’indice…</p>':'')+'</div>';
+ if(!pid)return '<div class="cxr">'+head+info+'<p class="sub">Confronta le versioni e lascia un commento sul punto che stai guardando.</p><div class="cxr-grid">'+index.filter(p=>!['HAB-FABLE','HAB-X1','HAB-X1-ARTE','LL-C1'].includes(p.Progetto)).map(p=>'<a class="card" href="'+projectReview(p.Progetto)+'"><b>'+e(p.Progetto==='NH'?'BALÆN · Revisione':p.Titolo||p.Progetto)+'</b><span>'+e(p.offline?'Salvato su questo dispositivo':'Apri revisione')+'</span>'+(p.Progetto==='NH'?(iv.test(p.Balena_approvata||'')?topicBadge(approvedWhaleEd):''):topicBadge(cardRelease(p),priorCard(p)))+'</a>').join('')+index.map(deliveryLink).join('')+(nhLatest&&iv.test(nhLatest.Pacchetto_R61||'')?'<a class="card" href="'+url('NH','r6')+'"><b>BALÆN R6 · Consegna originale di Claude</b><span>Archivio privato</span></a>':'')+'</div>'+(checking?'<p>Controllo l’indice…</p>':'')+'</div>';
  if(!archive)return '<div class="cxr">'+head+info+(checking?'<p>Controllo l’indice…</p>':'')+bt('refresh','Riprova')+'</div>';
  const cats='<nav class="cxr-tools" aria-label="Tipo di materiale">'+views.map(([k,label])=>'<a class="btn" '+(cat===k?'aria-current="page"':'')+' href="'+url(pid,k)+'">'+label+'</a>').join('')+'</nav>';
  const selected=cat==='social'&&xid==='reel'?'reel':cat==='social'?'post':cat==='other'?'other':'landing';
@@ -315,7 +333,7 @@ function view(){
   const v=i.versions.find(v=>v.id===i.latest);
   const thumb=i.kind==='landing'?img(v?.sizes?.['390']||v?.sizes?.['1440']||v?.sizes?.['320']):img(v?.pieces?.[0]?.image||v?.poster);
   const noted=hasSavedNote(i.id,i.latest), historic=!noted&&hasSavedNote(i.id);
-  const latestHint=i.id==='L01'&&i.latest.startsWith('r62-whale-')&&!noted?'<span class="sub">'+(notesRead.at?'○ Ultima versione da commentare':'Stato da verificare')+'</span>':'';
+  const latestHint=(i.latest==='r63-approved-whale'||i.id==='L01'&&i.latest.startsWith('r62-whale-'))&&!noted?'<span class="sub">'+(notesRead.at?'○ Ultima versione da commentare':'Stato da verificare')+'</span>':'';
   return '<a class="card cxr-tile'+(noted?' cxr-commented':historic?' cxr-commented-history':'')+'" href="'+url(pid,cat,i.id)+'">'
    +(thumb?'<div class="cxr-tile-image"><img loading="lazy" decoding="async" src="'+thumb+'" alt=""></div>':'')
    +'<div class="cxr-tile-label"><b>'+e(i.title)+'</b><span class="sub">'+i.versions.length+' versioni · '+e(v?.label||i.latest)+'</span>'+(noted?commentedFlag():historic?commentedFlag('Commentato nello storico'):'')+latestHint+'<span class="cxr-open">Apri storico ›</span></div></a>';
