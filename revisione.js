@@ -6,6 +6,17 @@ const {esc:e}=X, reviewing=()=>/^#revisione(?:\/|$)/.test(location.hash);
 const dbname='cortex-review-v1', cap=32*1024*1024, iv=/^[A-Za-z0-9_-]{1,140}$/;
 let dbp, index=[], archive=null, own='', wanted='', busy='', msg='', queue=[], remoteNotes=[], checking=false, stale=false, rec=null, pending=false, mediaURLs=[], request=0, syncBusy=false;
 const drafts=new Map(), selections=new Map(), notesRead={at:0};
+const landingSections={L01:'open',L02:'shoes',L03:'evening',L04:'compare',L05:'product',L06:'calves',L07:'goals',L08:'home',L09:'faq',L10:'join'};
+let animateLanding=false, landingAsset=null;
+function landingAvailable(c,v){
+ return archive?.data.release==='BALAEN-C1-R4-PRIVATA'&&c.pid==='NH'&&c.item.kind==='landing'&&v.id===c.item.latest&&iv.test(archive.previewId||'')&&Object.hasOwn(landingSections,c.item.id);
+}
+function landingFrame(c,v){
+ const hash=landingSections[c.item.id];
+ if(!landingAvailable(c,v)||!animateLanding||!landingAsset?.url||landingAsset.id!==archive.previewId)return '';
+ return landingAsset.url+'#'+hash;
+}
+
 const offlineRuns=new Map(), versionScroll=new Map(), openReviewTools=new Set();
 const VOICE_CAP_SECONDS=600, VOICE_BITS_PER_SECOND=48000;
 // 3.7 MB raw is ~4.94 MB encoded; leave headroom for the final chunk and multipart metadata.
@@ -135,11 +146,12 @@ function renderVersion(v,c,primary){
  const part=(v.pieces||[]).find(p=>p.id===c.piece?.id);
  const p=c.item.kind==='landing'?v.sizes?.[c.s.size]:part?.image||v.poster;
  const link=safe(v.source);
- const live=archive?.data.release==='BALAEN-C1-R4-PRIVATA'&&c.pid==='NH'&&c.item.kind==='landing'&&v.id===c.item.latest&&iv.test(archive.previewId||'');
+ const live=landingAvailable(c,v), inline=landingFrame(c,v);
  const video=v.video&&(!v.videoPart||v.videoPart===part?.id)?v.video:'';
  const noted=hasSavedNote(c.item.id,v.id,part?.id||'');
  return '<article class="card cxr-version'+(noted?' cxr-commented':'')+'" data-cxr-pane="'+(primary?'a':'b')+'" data-cxr-media-key="'+e(c.key+'|'+v.id)+'" '+(primary?'data-cxr-main':'')+'><div class="ch"><h3>'+(c.b?'<span class="cxr-pane-tag">'+(primary?'A':'B')+'</span> ':'')+e(v.label)+'</h3><span class="chip">'+e(v.id===c.item.latest?(stale?'Ultima nella copia':'Ultima registrata'):'Storico')+'</span>'+(noted?commentedFlag(part?'Tavola commentata':'Commentato'):'')+'</div>'
-   +(img(p)?'<button type="button" class="cxr-zoom" data-cxr="zoom" aria-label="Ingrandisci anteprima '+e(v.label)+'"><img class="cxr-media" src="'+p+'" alt="'+e(c.item.title+' · '+v.label)+'"></button>':'')
+   +(live?'<div style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px">'+bt('toggle-landing',inline?'Mostra immagine statica':'Mostra animazioni','aria-pressed="'+(!!inline)+'"')+'</div>':'')
+   +(inline?'<iframe title="Anteprima animata · '+e(c.item.title)+'" src="'+e(inline)+'" sandbox="allow-scripts" referrerpolicy="no-referrer" style="display:block;width:100%;height:76dvh;min-height:400px;border:0"></iframe>':img(p)?'<button type="button" class="cxr-zoom" data-cxr="zoom" aria-label="Ingrandisci anteprima '+e(v.label)+'"><img class="cxr-media" src="'+p+'" alt="'+e(c.item.title+' · '+v.label)+'"></button>':'')
   +(video&&iv.test(video)?'<div class="cxr-video" data-cxr-video="'+e(video)+'">'+bt('play','Carica video','data-file="'+e(video)+'"')+bt('video-offline','Salva video offline','data-file="'+e(video)+'"')+'</div>':'')
   +(!img(p)&&!video?'<p class="sub">Non presente in questa versione o in questo formato.</p>':'')
   +(live?bt('open-landing','Apri la fonte ↗'):'')
@@ -431,6 +443,32 @@ document.addEventListener('click',ev=>{
   ev.preventDefault();ev.stopPropagation();
  }
 },true);
+async function landingBytes(id){
+ if(!online())throw Error('Per aprire la landing privata, accedi a Google con internet.');
+ const file=await X.call('Google Drive','get_media',{fileId:id},{cache:false});
+ if(!(file instanceof Blob)||file.size!==3262880)throw Error('L’anteprima non corrisponde alla copia verificata.');
+ const bytes=await file.arrayBuffer();
+ const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+ if(sha!=='8a86b638e90e2f859e66dd8bdd6ddb6392dc41ef762f13a7505823dc86650957')throw Error('L’anteprima non corrisponde alla copia verificata.');
+ return bytes;
+}
+async function toggleLanding(b){
+ const c=current(), shown=b.closest('[data-cxr-pane]')?.dataset.cxrPane==='b'?c.b:c.a;
+ if(!shown||!landingAvailable(c,shown))return;
+ if(landingFrame(c,shown)){animateLanding=false;rerender(!!take);return;}
+ const id=archive.previewId;
+ b.disabled=true;b.textContent='Carico le animazioni…';
+ try{
+  if(!landingAsset?.url||landingAsset.id!==id){
+   const bytes=await landingBytes(id);
+   if(archive?.previewId!==id||!reviewing())return;
+   if(landingAsset)URL.revokeObjectURL(landingAsset.url);
+   const html=new TextDecoder().decode(bytes).replace(/<\/body>/i,`<script>window.addEventListener('load',()=>{const t=document.getElementById(location.hash.slice(1));if(t)t.scrollIntoView({block:'start',behavior:'instant'});},{once:true});<\/script></body>`);
+   landingAsset={id,url:URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}))};
+  }
+  animateLanding=true;rerender(!!take);
+ }finally{if(b.isConnected){b.disabled=false;b.textContent='Mostra animazioni';}}
+}
 async function openLanding(){
  if(!online())throw Error('Per aprire la landing privata, accedi a Google con internet.');
  const {pid,item}=current(), id=archive?.previewId;
@@ -440,11 +478,7 @@ async function openLanding(){
  try{
   popup.document.title='BALÆN · Anteprima privata';
   popup.document.body.textContent='Carico la landing privata…';
-  const file=await X.call('Google Drive','get_media',{fileId:id},{cache:false});
-  if(!(file instanceof Blob)||file.size!==3262880)throw Error('L’anteprima non corrisponde alla copia verificata.');
-  const bytes=await file.arrayBuffer();
-  const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
-  if(sha!=='8a86b638e90e2f859e66dd8bdd6ddb6392dc41ef762f13a7505823dc86650957')throw Error('L’anteprima non corrisponde alla copia verificata.');
+  const bytes=await landingBytes(id);
   if(!popup.closed){
    const u=URL.createObjectURL(new Blob([bytes],{type:'text/html;charset=utf-8'}));
    popup.location.replace(u);setTimeout(()=>URL.revokeObjectURL(u),120000);
@@ -456,9 +490,10 @@ async function openLanding(){
 }
 document.addEventListener('click',async ev=>{
  const b=ev.target.closest('[data-cxr]');if(!b||b.disabled)return; const cmd=b.dataset.cxr;
- if(pending||(take&&(!onTakeCard()||(!versionActions.has(cmd)&&!['stop','play','zoom'].includes(cmd)))))return;
+ if(pending||(take&&(!onTakeCard()||(!versionActions.has(cmd)&&!['stop','play','zoom','toggle-landing'].includes(cmd)))))return;
  try{
   if(cmd==='open-landing'){await openLanding();return;}
+  if(cmd==='toggle-landing'){await toggleLanding(b);return;}
   if(cmd==='refresh'){if(!rec)await select(true);}
   if(cmd==='jump'){
    const f=document.getElementById('cxr-feedback');
