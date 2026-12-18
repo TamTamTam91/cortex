@@ -294,7 +294,7 @@ button.dt:hover{background:var(--soft)}
 }
 </style>
 <link rel="stylesheet" href="revisione.css?v=15">
-<link rel="stylesheet" href="lean-review.css">
+<link rel="stylesheet" href="lean-review.css?v=16">
 </head>
 <body>
 <div class="shell">
@@ -1008,7 +1008,7 @@ function projHead(p, sub) {
     + '<header class="phead"><div class="phl"><div style="display:flex;gap:12px;align-items:center"><span class="pband" style="background:' + pcolor(id) + '"></span><h1>' + esc(p.Nome) + '</h1></div>'
     + (p.Descrizione ? '<p class="sub pdesc" style="margin:0;font-size:16px">' + esc(p.Descrizione) + '</p>' : '') + pariHtml(id) + '</div>'
     + (pins.length ? '<nav class="hpins" aria-label="Link fissati">' + pins.map((x) => '<a class="btn" href="' + esc(x.u) + '" target="_blank" rel="noopener">' + SVG(IC[x.k], 15) + '<span>' + esc(x.t) + '</span></a>').join('') + '</nav>' : '') + '</header>'
-    + '<nav class="ptabs" aria-label="Pagine del progetto">' + PSUB.map(([k, l]) => '<a href="#p-' + esc(id) + (k ? '/' + k : '') + '"' + (sub === k ? ' aria-current="page"' : '') + '>' + l + (k === '' && n ? ' <b>' + n + '</b>' : '') + '</a>').join('') + '<a href="#revisione/' + esc(id) + (id === 'LL' ? '/corso' : id === 'HAB' ? '/fable' : '/landing') + '">Revisione</a></nav>';
+    + '<nav class="ptabs" aria-label="Pagine del progetto">' + PSUB.map(([k, l]) => '<a href="#p-' + esc(id) + (k ? '/' + k : '') + '"' + (sub === k ? ' aria-current="page"' : '') + '>' + l + (k === '' && n ? ' <b>' + n + '</b>' : '') + '</a>').join('') + '<a href="#revisione/' + esc(id) + (id === 'LL' ? '/corso' : id === 'HAB' ? '/x1' : '/landing') + '">Revisione</a></nav>';
 }
 
 function vCosa(p) {
@@ -1401,9 +1401,9 @@ boot();
 }
 </script>
 <script src="materiali.js" defer></script>
-<script src="revisione.js?v=15" defer></script>
-<script src="lean-review.js" defer></script>
-<script src="habit-review.js?v=14" defer></script>
+<script src="revisione.js?v=16" defer></script>
+<script src="lean-review.js?v=16" defer></script>
+<script src="habit-review.js?v=15" defer></script>
 <script>if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); }); }</script>
 </body>
 </html>

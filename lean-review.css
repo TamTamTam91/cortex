@@ -42,3 +42,6 @@ body.cxh-active #view,body.cxh-active #claude-go{display:none}
 #cxh-clock{color:#832e20;font:700 13px system-ui;font-variant-numeric:tabular-nums}
 .shell[data-sidebar-collapsed] .cxh:not([hidden]):not(:fullscreen):not(.cxl-wide){height:auto;min-height:100dvh}
 @media(max-width:760px){.cxh .cxl-stage{padding:0 6px}.cxh .cxl-controls{top:0}}
+
+.cxh-music .cxl-frame{width:min(100%,1000px);min-height:75dvh;height:75dvh}
+.cxh-music [hidden]{display:none!important}

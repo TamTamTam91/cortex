@@ -59,9 +59,10 @@ function parse(raw){
 }
 async function readIndex(){index=(await X.readTab('REVISIONI_INDICE',true)).filter(x=>iv.test(x.Progetto)&&iv.test(x.Indice_Drive)&&iv.test(x.Cartella_audio));}
 const isLeanCourse=()=>/^#revisione\/LL(?:\/(?:corso|landing))?\/?$/.test(location.hash);
-const isHabitApp=()=>/^#revisione\/HAB(?:\/(?:app|landing|fable))?\/?$/.test(location.hash);
-const isWorkspaceReview=()=>isLeanCourse()||isHabitApp();
-const projectReview=p=>url(p,p==='LL'?'corso':p==='HAB'?'fable':'landing');
+const isHabitApp=()=>/^#revisione\/HAB(?:\/(?:app|landing|fable|x1))?\/?$/.test(location.hash);
+const isMusicReview=()=>/^#revisione\/MUSIC(?:\/(?:corso|landing))?\/?$/.test(location.hash);
+const isWorkspaceReview=()=>isLeanCourse()||isHabitApp()||isMusicReview();
+const projectReview=p=>url(p,p==='LL'||p==='MUSIC'?'corso':p==='HAB'?'x1':'landing');
 async function select(force=false){
  if(isWorkspaceReview())return;
  if(!reviewing()||(take&&onTakeCard()))return;
@@ -223,7 +224,7 @@ function view(){
  const waiting=queue.filter(n=>n.status!=='sent').length;
  const head='<div class="cxr-top"><a href="'+url('')+'">Tutti i progetti</a><a href="'+(pid?'#p-'+e(pid)+'/materiali':'#oggi')+'">'+(pid?'Materiali e approvazioni':'Oggi')+'</a></div><h1>Revisione</h1>';
  const info='<div class="cxr-status" role="status">'+(msg?'<p>'+e(msg)+'</p>':'')+(busy?'<p>'+e(busy)+'</p>':'')+(waiting?'<p>'+waiting+(waiting===1?' nota conservata':' note conservate')+' su questo dispositivo, da inviare.</p>':'')+'</div>';
- if(!pid)return '<div class="cxr">'+head+info+'<p class="sub">Confronta le versioni e lascia un commento sul punto che stai guardando.</p><div class="cxr-grid">'+index.filter(p=>p.Progetto!=='HAB-FABLE').map(p=>'<a class="card" href="'+projectReview(p.Progetto)+'"><b>'+e(p.Titolo||p.Progetto)+'</b><span>'+e(p.offline?'Salvato su questo dispositivo':'Apri revisione')+'</span></a>').join('')+'</div>'+(checking?'<p>Controllo l’indice…</p>':'')+'</div>';
+ if(!pid)return '<div class="cxr">'+head+info+'<p class="sub">Confronta le versioni e lascia un commento sul punto che stai guardando.</p><div class="cxr-grid">'+index.filter(p=>!['HAB-FABLE','HAB-X1','LL-C1'].includes(p.Progetto)).map(p=>'<a class="card" href="'+projectReview(p.Progetto)+'"><b>'+e(p.Titolo||p.Progetto)+'</b><span>'+e(p.offline?'Salvato su questo dispositivo':'Apri revisione')+'</span></a>').join('')+'</div>'+(checking?'<p>Controllo l’indice…</p>':'')+'</div>';
  if(!archive)return '<div class="cxr">'+head+info+(checking?'<p>Controllo l’indice…</p>':'')+bt('refresh','Riprova')+'</div>';
  const cats='<nav class="cxr-tools" aria-label="Tipo di materiale">'+views.map(([k,label])=>'<a class="btn" '+(cat===k?'aria-current="page"':'')+' href="'+url(pid,k)+'">'+label+'</a>').join('')+'</nav>';
  const selected=cat==='social'&&xid==='reel'?'reel':cat==='social'?'post':cat==='other'?'other':'landing';
@@ -309,7 +310,7 @@ async function syncInner(){
     n.cloud=file.id;if(!iv.test(n.cloud))throw new Error('Il vocale non è ancora confermato.');await save('notes',n.id,n);
    }
    const row=[n.id,n.project,n.item,n.title,n.kind,n.release,n.version,n.compare,n.part,n.size,n.second??'',n.date,n.text,n.cloud||'',n.audio?'vocale':'testo','NUOVA'];
-   if((n.project==='LL'||n.project==='HAB')&&n.references)row.push(JSON.stringify(n.references));
+   if((['LL','HAB','MUSIC'].includes(n.project))&&n.references)row.push(JSON.stringify(n.references));
    await X.call('Google Sheets','append_raw',{spreadsheetId:X.SHEET,range:'REVISIONI_NOTE!A:'+(row.length===17?'Q':'P'),values:[row]},{cache:false});
    existing.add(n.id);
   }
@@ -317,7 +318,7 @@ async function syncInner(){
  }
  msg='Note sincronizzate.';if(!isWorkspaceReview())await readNotes();
  }catch(err){msg='Le note restano sul dispositivo: sincronizzazione non conclusa. Riprova dopo l’accesso a Google.';}
- finally{syncBusy=false;queue=(await all('notes')).filter(n=>n.project===own);if(isWorkspaceReview())window.dispatchEvent(new Event(isHabitApp()?'cortex:habit-notes':'cortex:lean-notes'));else rerender();}
+ finally{syncBusy=false;queue=(await all('notes')).filter(n=>n.project===own);if(isWorkspaceReview())window.dispatchEvent(new Event((isHabitApp()||isMusicReview())?'cortex:habit-notes':'cortex:lean-notes'));else rerender();}
 }
 async function sync(){return navigator.locks?navigator.locks.request('cortex-review-sync',{ifAvailable:true},lock=>lock?syncInner():null):syncInner();}
 async function record(){
@@ -505,7 +506,7 @@ window.addEventListener('online',()=>{if(reviewing()){
 }});
 window.addEventListener('offline',()=>{if(reviewing()){stale=true;rerender();}});
 let last=0;
-function after(){if(isHabitApp()){window.CortexHabitReview?.after();return;}if(isLeanCourse()){window.CortexLeanReview?.after();return;}if(!reviewing())return;if(online()&&Date.now()-last>1000&&(!index.length||stale)){last=Date.now();if(!checking)select(true).catch(()=>{});} }
+function after(){if(isHabitApp()||isMusicReview()){window.CortexHabitReview?.after();return;}if(isLeanCourse()){window.CortexLeanReview?.after();return;}if(!reviewing())return;if(online()&&Date.now()-last>1000&&(!index.length||stale)){last=Date.now();if(!checking)select(true).catch(()=>{});} }
 const privateReview=(project,kind)=>({
  async add(n){
   if(n.project!==project||n.kind!==kind||!iv.test(n.audioFolder)||!iv.test(n.release)||!iv.test(n.item)||!n.text?.trim()&&!n.audio?.size)throw new Error('Riferimento alla lezione non valido.');
@@ -529,7 +530,7 @@ const privateReview=(project,kind)=>({
  async audio(n){if(n.audio)return n.audio;if(n.cloud&&iv.test(n.cloud))return media(n.cloud,false,project);throw new Error('Audio non disponibile.');},
  sync
 });
-const lean=privateReview('LL','course'),habit=privateReview('HAB','app');
-window.CortexReview={view,after,lean,habit,recording:()=>!!take||pending,init:()=>{if(reviewing())routeUpdate();}};
+const lean=privateReview('LL','course'),habit=privateReview('HAB','app'),music=privateReview('MUSIC','app');
+window.CortexReview={view,after,lean,habit,music,recording:()=>!!take||pending,init:()=>{if(reviewing())routeUpdate();}};
 window.CortexReview.init();
 })();

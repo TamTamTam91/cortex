@@ -3,8 +3,12 @@
 'use strict';
 const X=window.CX,R=window.CortexReview?.lean;if(!X||!R)return;
 const route=()=>/^#revisione\/LL(?:\/(?:corso|landing))?\/?$/.test(location.hash);
-const RELEASE='LEAN-YB-V15', VERSION='V15', PROJECT='LL';
-const SHA='d0ca57c074f115d00ae648b3c8beb6515a67282573a0c89860d4bbcdcc19ed6d';
+const PROJECT='LL';
+const EDITIONS={
+ 'LEAN-YB-V15':{row:'LL',version:'V15',label:'V15 · precedente',sha:'d0ca57c074f115d00ae648b3c8beb6515a67282573a0c89860d4bbcdcc19ed6d'},
+ 'LEAN-YB-C1-07211A8':{row:'LL-C1',version:'C1-07211A8',label:'C1 · 18 dicembre · Opus 5.5 Extra',sha:'a7c43210f6e7b0150392a3ddaa38384f3f97f0b9bf93243c1da2e0e16065ce32'}
+};
+let chosen=''; 
 const ID=/^[A-Za-z0-9_-]{1,140}$/;
 const VOICE_SECS=600, VOICE_BYTES=3700000;
 const clock=sec=>Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
@@ -21,7 +25,8 @@ function mount(){
  root=document.createElement('section');root.className='cxl';root.hidden=true;root.id='cxl-workspace';root.setAttribute('aria-label','Revisione del corso Lean Up');
  root.innerHTML=`
  <div class="cxl-controls" aria-label="Comandi della revisione">
-  <a class="btn" id="cxl-back" href="#p-LL">← Progetto Lean-up</a><strong class="cxl-toplabel">Revisione · V15</strong>
+  <a class="btn" id="cxl-back" href="#p-LL">← Progetto Lean-up</a><strong class="cxl-toplabel">Revisione Lean Up</strong>
+  <select id="cxl-edition" aria-label="Edizione da rivedere" disabled></select>
   <select id="cxl-mode" aria-label="Modalità vocale"><option value="pin">Questa pagina</option><option value="track">Segui il percorso</option></select>
   <button class="btn" id="cxl-record" type="button" disabled>🎙 Registra</button>
   <button class="btn" id="cxl-mark" type="button" hidden>Segna punto</button>
@@ -40,7 +45,7 @@ function mount(){
    <button class="btn" id="cxl-retry" type="button" hidden>Riprova</button>
    <button class="btn" id="cxl-login" type="button" hidden>Entra con Google</button>
   </div>
-  <iframe class="cxl-frame" id="cxl-frame" title="Lean Up · Yellow Belt V15" sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer" hidden></iframe>
+  <iframe class="cxl-frame" id="cxl-frame" title="Lean Up · Yellow Belt" sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer" hidden></iframe>
  </div>
  <dialog class="cxl-dialog" id="cxl-dialog" aria-labelledby="cxl-dialog-title">
   <header><h2 id="cxl-dialog-title">Commenti di revisione</h2><button class="btn" id="cxl-close" type="button">Chiudi</button></header>
@@ -63,6 +68,10 @@ function mount(){
  el('full').onclick=toggleFull;
  el('prev').onclick=()=>moveReviewPage('prev');
  el('next').onclick=()=>moveReviewPage('next');
+ el('edition').onchange=()=>{
+  if(take||pending||recovery||loadState==='loading'||!online()){el('edition').value=source?.release||chosen;say('Prima salva il commento e verifica la connessione.');return;}
+  chosen=el('edition').value;current=null;openCourse(true);
+ };
  el('retry').onclick=()=>openCourse(true);
  el('login').onclick=()=>window.cortexGoogle?.connect();
  el('back').onclick=ev=>{if(take||pending||recovery){ev.preventDefault();say('Prima ferma e salva il vocale, poi torna al progetto.');}};
@@ -92,17 +101,21 @@ async function openCourse(force=false){
  loadState='loading';opening('Apro la copia privata del corso…');set('location','Carico il corso…');
  try{
   const rows=await X.readTab('REVISIONI_INDICE',true);
-  const a=rows.filter(v=>v.Progetto===PROJECT);
-  const v=a[0];
-  if(a.length!==1||!v||v.Edizione!==RELEASE||!ID.test(v.Indice_Drive)||!ID.test(v.Cartella_audio))throw new Error('La revisione del corso non è ancora configurata.');
+  const available=Object.keys(EDITIONS).filter(release=>rows.filter(r=>r.Progetto===EDITIONS[release].row&&r.Edizione===release&&ID.test(r.Indice_Drive)&&ID.test(r.Cartella_audio)).length===1);
+  if(!available.length)throw new Error('La revisione del corso non è ancora configurata.');
+  const release=available.includes(chosen)?chosen:available.at(-1),edition=EDITIONS[release];
+  const v=rows.find(r=>r.Progetto===edition.row&&r.Edizione===release&&ID.test(r.Indice_Drive)&&ID.test(r.Cartella_audio));
+  chosen=release;
+  el('edition').replaceChildren(...available.reverse().map(k=>new Option(EDITIONS[k].label,k)));
+  el('edition').value=release;
   const raw=await X.call('Google Drive','get_media',{fileId:v.Indice_Drive},{cache:false});
   if(!(raw instanceof Blob)||raw.size<1024||raw.size>24*1024*1024)throw new Error('La copia del corso non ha un formato valido.');
   const bytes=await raw.arrayBuffer();
   const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
-  if(sha!==SHA)throw new Error('Copia non verificata: non la apro.');
+  if(sha!==edition.sha)throw new Error('Copia non verificata: non la apro.');
   if(!route()){loadState='';return;}
   if(sourceURL)URL.revokeObjectURL(sourceURL);
-  source={audioFolder:v.Cartella_audio};sourceURL=URL.createObjectURL(new Blob([bytes],{type:'text/html;charset=utf-8'}));
+  source={audioFolder:v.Cartella_audio,release,version:edition.version};current=null;notes=[];notesEpoch++;frame.title='Lean Up · Yellow Belt · '+edition.label;sourceURL=URL.createObjectURL(new Blob([bytes],{type:'text/html;charset=utf-8'}));
   // The trusted, SHA-pinned bundle has a nested iframe and requires same origin to run.
   // Never run arbitrary Drive HTML. The course itself has connect-src 'none'.
   frame.src=sourceURL;frame.hidden=false;el('opening').hidden=true;loadState='loaded';
@@ -190,6 +203,7 @@ function tick(){
   const label=nav?t.label+' · schermata '+(nav.pos+1)+'/'+nav.total:t.label;
   if(el('location').textContent!==label){set('location',label);el('location').title=label;}
  }
+ el('edition').disabled=(el('edition').options.length<2)||!!(take||pending||recovery)||loadState==='loading'||!online();
  el('record').disabled=!!pending||(!recovery&&(!take&&!t));
  el('comments').disabled=!t&&!notes.length;
  el('mode').disabled=!!take||!!pending||!!recovery;
@@ -201,7 +215,7 @@ function tick(){
 }
 function note(t,mode,references,text,audio,audioFolder){
  const tid=String(t.step||'mappa').replace(/[^A-Za-z0-9_-]/g,'-').slice(0,90)||'page';
- return {project:PROJECT,item:'YB-'+(t.lab?'L'+t.lab:'MAP')+'-'+tid,title:t.label,kind:'course',release:RELEASE,version:VERSION,compare:'',part:t.page==null?'':String(t.page),size:'',second:null,audioFolder,text,audio,
+ return {project:PROJECT,item:'YB-'+(t.lab?'L'+t.lab:'MAP')+'-'+tid,title:t.label,kind:'course',release:source.release,version:source.version,compare:'',part:t.page==null?'':String(t.page),size:'',second:null,audioFolder,text,audio,
   references:{schema:1,mode,target:t,points:references||[]}};
 }
 async function start(){
@@ -259,7 +273,7 @@ async function refreshNotes(){
  const seq=++notesEpoch;
  try{
   const result=await R.list();if(seq!==notesEpoch)return;
-  notes=result.filter(n=>n.release===RELEASE).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  notes=result.filter(n=>n.release===source?.release).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   set('comments','Commenti'+(notes.length?' ('+notes.length+')':''));
   if(el('dialog')?.open)draw();
  }catch{/* no comments removed on transient failure */}
@@ -312,3 +326,4 @@ window.addEventListener('beforeunload',ev=>{if(take||pending||recovery){ev.preve
 setInterval(tick,160);
 after();
 })();
+
