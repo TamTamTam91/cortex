@@ -14,7 +14,7 @@ function validPreview(p){
 function landingInfo(c,v){
  if(archive?.data.release!=='BALAEN-C1-R4-PRIVATA'||c.pid!=='NH'||c.item?.kind!=='landing'||!Object.hasOwn(landingSections,c.item.id)||!v)return null;
  if(archive?.landingCandidate?.version===v.id&&validPreview(archive.landingCandidate.preview))return archive.landingCandidate.preview;
- if((c.item.id==='L01'||['r63-approved-whale','r64-landing-type'].includes(v.id))&&validPreview(v.whalePreview))return v.whalePreview;
+ if((c.item.id==='L01'||['r64-landing-type','r65-qualita'].includes(v.id))&&validPreview(v.whalePreview))return v.whalePreview;
  if(v.id==='opus-r4-18dic'&&iv.test(archive.previewId||''))return {id:archive.previewId,bytes:3262880,sha:'8a86b638e90e2f859e66dd8bdd6ddb6392dc41ef762f13a7505823dc86650957'};
  return null;
 }
@@ -33,25 +33,16 @@ function addLandingCandidate(base, raw){
  return [{...base,items:latest},d];
 }
 
-function addWhaleCandidates(base,raw){
- const d=JSON.parse(raw);
- if(!d||d.schema!==1||d.project!=='NH'||d.item!=='L01'||d.base!==base.release||!Array.isArray(d.options)||d.options.length!==4)throw Error('Indice balene non valido.');
- const target=base.items.find(i=>i.kind==='landing'&&i.id==='L01');
- if(!target)throw Error('Apertura non trovata.');
- const opts=d.options.map((o,i)=>{
-  if(!o||o.id!=='r62-whale-'+(i+1)||!validPreview(o.preview)||!['320','390','1440'].every(k=>img(o.sizes?.[k])))throw Error('Anteprima balena non valida.');
-  return {id:o.id,label:'R6.2 · Balena '+(i+1),date:d.date,provenance:d.provenance,sizes:o.sizes,whalePreview:o.preview};
- });
- return {...base,items:base.items.map(i=>i===target?{...i,latest:opts[0].id,versions:[...i.versions,...opts]}:i)};
-}
-
-const approvedWhaleEd='BALAEN-R63-20261218';
-function addApprovedWhale(base,raw){
- const d=JSON.parse(raw), ids=['L01','L05','L09','L10'], sizeKeys=['320','390','1440'];
- if(d?.schema!==1||d.project!=='NH'||d.release!==approvedWhaleEd||d.base!==base.release||!validPreview(d.preview)
-   ||!d.items||Object.keys(d.items).length!==ids.length||!ids.every(id=>base.items.some(i=>i.kind==='landing'&&i.id===id)&&sizeKeys.every(k=>img(d.items[id]?.sizes?.[k]))))throw Error('Indice balena approvata non valido.');
- const version='r63-approved-whale';
- return {...base,items:base.items.map(i=>!ids.includes(i.id)?i:{...i,latest:version,versions:[...i.versions,{id:version,edition:approvedWhaleEd,label:'R6.3 · Megattera approvata',date:d.date,provenance:d.provenance,sizes:d.items[i.id].sizes,whalePreview:d.preview}]})};
+// The whale-only proofs are archived in Drive, not offered as review versions.
+const retiredWhaleVersion=id=>id==='r63-approved-whale'||/^r62-whale-[1-4]$/.test(id||'');
+function hideWhaleProofs(base){
+ if(base.project!=='NH')return base;
+ return {...base,items:base.items.map(i=>{
+  if(i.kind!=='landing'||!i.versions.some(v=>retiredWhaleVersion(v.id)))return i;
+  const versions=i.versions.filter(v=>!retiredWhaleVersion(v.id));
+  if(!versions.length)return i;
+  return {...i,versions,latest:retiredWhaleVersion(i.latest)?versions.at(-1).id:i.latest};
+ })};
 }
 
 const landingTypeEd='BALAEN-R64-20261218';
@@ -61,6 +52,24 @@ function addLandingType(base,raw){
    ||!ids.every(id=>base.items.some(i=>i.kind==='landing'&&i.id===id)))throw Error('Indice tipografico non valido.');
  const version='r64-landing-type';
  return {...base,items:base.items.map(i=>!ids.includes(i.id)?i:{...i,latest:version,versions:[...i.versions,{id:version,edition:landingTypeEd,label:'R6.4 · Font e pulsante',date:d.date,provenance:d.provenance,whalePreview:d.preview}]})};
+}
+
+const qualityEd='BALAEN-R65-20261218', qualityVersion='r65-qualita';
+const qualityCaption='R6.5 · Collaudo qualità';
+function addQuality(base,raw){
+ const d=JSON.parse(raw);
+ if(d?.schema!==1||d.project!=='NH'||d.release!==qualityEd||d.base!==base.release||!validPreview(d.preview)
+   ||!d.posts||!d.reels||Object.keys(d.posts).length!==16||Object.keys(d.reels).length!==13
+   ||!Object.keys(landingSections).every(id=>base.items.some(i=>i.kind==='landing'&&i.id===id)))
+   throw Error('Indice qualità non valido.');
+ const validPieces=(p)=>Array.isArray(p)&&p.length>=1&&p.length<=12&&new Set(p.map(x=>x.id)).size===p.length&&p.every(x=>iv.test(x.id)&&typeof x.label==='string'&&img(x.image));
+ for(const [id,p] of Object.entries(d.posts))if(!base.items.some(i=>i.kind==='post'&&i.id===id)||!validPieces(p))throw Error('Tavola non valida.');
+ for(const [id,r] of Object.entries(d.reels))if(!base.items.some(i=>i.kind==='reel'&&i.id===id)||!iv.test(r.video||'')||!validPieces(r.pieces)||r.pieces[0].id!=='foglio')throw Error('Reel non valido.');
+ const v={id:qualityVersion,edition:qualityEd,label:qualityCaption,date:d.date,provenance:d.provenance};
+ return {...base,items:base.items.map(i=>{
+  const extra=i.kind==='landing'?{whalePreview:d.preview}:i.kind==='post'&&d.posts[i.id]?{pieces:d.posts[i.id]}:i.kind==='reel'&&d.reels[i.id]?{...d.reels[i.id],videoPart:'foglio'}:null;
+  return !extra?i:{...i,latest:qualityVersion,versions:[...i.versions.filter(x=>x.id!==qualityVersion),{...v,...extra}]};
+ })};
 }
 
 const offlineRuns=new Map(), versionScroll=new Map(), openReviewTools=new Set();
@@ -141,16 +150,15 @@ async function select(force=false){
  try{
   const c=await get('archives',pid);if(epoch!==request)return;
   queue=(await all('notes')).filter(n=>n.project===pid);if(epoch!==request)return;
-  if(c){archive=c;rerender();}
+  if(c){archive={...c,data:hideWhaleProofs(c.data)};rerender();}
   if(online()){
    await readIndex();if(epoch!==request)return;
    const row=index.find(x=>x.Progetto===pid);
    if(row){
-    const whaleId=pid==='NH'&&iv.test(row.Prove_Balena||'')?row.Prove_Balena:'';
-    const approvedId=pid==='NH'&&iv.test(row.Balena_approvata||'')?row.Balena_approvata:'';
+    const qualityId=pid==='NH'&&iv.test(row.Collaudo_Qualita||'')?row.Collaudo_Qualita:'';
     const typeId=pid==='NH'&&iv.test(row.Tipografia_landing||'')?row.Tipografia_landing:'';
     const nextCandidateId=pid==='NH'&&iv.test(row.Candidata_Landing||'')?row.Candidata_Landing:'';
-    const changed=!c||c.fileId!==row.Indice_Drive||c.data.release!==row.Edizione||(c.whaleId||'')!==whaleId||(c.approvedWhaleId||'')!==approvedId||(c.landingTypeId||'')!==typeId||(c.candidateId||'')!==nextCandidateId;
+    const changed=!c||c.fileId!==row.Indice_Drive||c.data.release!==row.Edizione||(c.qualityId||'')!==qualityId||!!c.whaleId||!!c.approvedWhaleId||(c.landingTypeId||'')!==typeId||(c.candidateId||'')!==nextCandidateId;
     const data=changed?parse((await X.call('Google Drive','read_file_content',{fileId:row.Indice_Drive},{cache:false})).fileContent):c.data;
     if(epoch!==request||(take&&onTakeCard()))return;
     if(data.project!==pid||row.Edizione!==data.release)throw new Error('L’edizione in Drive non coincide con quella dichiarata.');
@@ -168,22 +176,6 @@ async function select(force=false){
       msg='Non riesco ad aggiornare la candidata della landing: '+String(err.message||err).slice(0,100);
      }
     }
-    let appliedWhaleId=changed?'':c.whaleId||'';
-    if(whaleId&&changed){
-     try{
-      const fixture=await X.call('Google Drive','read_file_content',{fileId:whaleId},{cache:false});
-      combined=addWhaleCandidates(combined,fixture.fileContent);
-      appliedWhaleId=whaleId;
-     }catch(err){msg='Le prove della balena non sono ancora disponibili. Riprova.';}
-    }
-    let mountedWhale=changed?'':c.approvedWhaleId||'';
-    if(approvedId&&changed){
-     try{
-      const fixture=await X.call('Google Drive','read_file_content',{fileId:approvedId},{cache:false});
-      combined=addApprovedWhale(combined,fixture.fileContent);
-      mountedWhale=approvedId;
-     }catch(err){msg='Non riesco ad aprire la versione con la megattera approvata. Riprova.';}
-    }
     let mountedType=changed?'':c.landingTypeId||'';
     if(typeId&&changed){
      try{
@@ -192,8 +184,17 @@ async function select(force=false){
       mountedType=typeId;
      }catch(err){msg='Non riesco ad aprire la versione con font e pulsante aggiornati. Riprova.';}
     }
+    combined=hideWhaleProofs(combined);
+    let mountedQuality=changed?'':c.qualityId||'';
+    if(qualityId&&changed){
+     try{
+      const fixture=await X.call('Google Drive','read_file_content',{fileId:qualityId},{cache:false});
+      combined=addQuality(combined,fixture.fileContent);
+      mountedQuality=qualityId;
+     }catch(err){msg='Non riesco ad aprire il collaudo qualità. Riprova.';}
+    }
     if(epoch!==request||(take&&onTakeCard()))return;
-    archive={data:combined,landingTypeId:mountedType,approvedWhaleId:mountedWhale,whaleId:appliedWhaleId,fileId:row.Indice_Drive,audioFolder:row.Cartella_audio,previewId:iv.test(row.Anteprima_Drive)?row.Anteprima_Drive:'',landingCandidate,candidateId:landingCandidate?(landingCandidate===c?.landingCandidate?c.candidateId:augment):'',checked:Date.now(),offline:!!c};
+    archive={data:combined,qualityId:mountedQuality,landingTypeId:mountedType,fileId:row.Indice_Drive,audioFolder:row.Cartella_audio,previewId:iv.test(row.Anteprima_Drive)?row.Anteprima_Drive:'',landingCandidate,candidateId:landingCandidate?(landingCandidate===c?.landingCandidate?c.candidateId:augment):'',checked:Date.now(),offline:!!c};
     if(c) try{await save('archives',pid,archive)}catch{archive.offline=false;msg='La copia offline non è stata aggiornata. Libera spazio e risalva.';}
     stale=false;
    } else {msg='Non c’è ancora un indice verificato per questo progetto.';}
@@ -246,8 +247,9 @@ function renderVersion(v,c,primary){
  const video=v.video&&(!v.videoPart||v.videoPart===part?.id)?v.video:'';
  const noted=hasSavedNote(c.item.id,v.id,part?.id||'');
  return '<article class="card cxr-version'+(noted?' cxr-commented':'')+'" data-cxr-pane="'+(primary?'a':'b')+'" data-cxr-media-key="'+e(c.key+'|'+v.id)+'" '+(primary?'data-cxr-main':'')+'><div class="ch"><h3>'+(c.b?'<span class="cxr-pane-tag">'+(primary?'A':'B')+'</span> ':'')+e(v.label)+'</h3><span class="chip">'+e(v.id===c.item.latest?(stale?'Ultima nella copia':'Ultima registrata'):'Storico')+'</span>'+(noted?commentedFlag(part?'Tavola commentata':'Commentato'):'')+'</div>'
-   +(live?'<div style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px">'+bt('toggle-landing',inline?(v.id==='r64-landing-type'?'Chiudi anteprima':'Mostra immagine statica'):(v.id==='r64-landing-type'?'Apri anteprima R6.4':'Mostra animazioni'),'aria-pressed="'+(!!inline)+'"')+'</div>':'')
+   +(live?'<div style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px">'+bt('toggle-landing',inline?(['r64-landing-type',qualityVersion].includes(v.id)?'Chiudi anteprima':'Mostra immagine statica'):(v.id===qualityVersion?'Apri anteprima R6.5':v.id==='r64-landing-type'?'Apri anteprima R6.4':'Mostra animazioni'),'aria-pressed="'+(!!inline)+'"')+'</div>':'')
    +(inline?'<iframe title="Anteprima animata · '+e(c.item.title)+'" src="'+e(inline)+'" sandbox="allow-scripts" referrerpolicy="no-referrer" style="display:block;width:100%;height:76dvh;min-height:400px;border:0"></iframe>':img(p)?'<button type="button" class="cxr-zoom" data-cxr="zoom" aria-label="Ingrandisci anteprima '+e(v.label)+'"><img class="cxr-media" src="'+p+'" alt="'+e(c.item.title+' · '+v.label)+'"></button>':'')
+  +(v.id===qualityVersion&&c.item.kind==='reel'?'<p class="sub">Montaggio di revisione · storyboard nella scheda Tavola · senza audio</p>':'')
   +(video&&iv.test(video)?'<div class="cxr-video" data-cxr-video="'+e(video)+'">'+bt('play','Carica video','data-file="'+e(video)+'"')+bt('video-offline','Salva video offline','data-file="'+e(video)+'"')+'</div>':'')
   +(!img(p)&&!video&&!live?'<p class="sub">Non presente in questa versione o in questo formato.</p>':'')
   +(live?bt('open-landing','Apri la fonte ↗'):'')
@@ -265,7 +267,7 @@ function picker(c){
  const reversed=c.item.versions.slice().reverse();
  const newer=reversed.find(v=>v.id===c.item.latest);
  const alternatives=reversed.filter(v=>v!==newer);
- if(newer?.id.startsWith('r62-whale-'))alternatives.sort((a,b)=>{const rank=v=>/^r62-whale-[1-4]$/.test(v.id)?Number(v.id.at(-1)):10;return rank(a)-rank(b);});
+
  const opts=[newer,...alternatives].map(v=>{
   const isA=v.id===c.a.id,isB=v.id===c.b?.id;
   const active=compare?isB:isA;
@@ -337,23 +339,23 @@ function view(){
  const head='<div class="cxr-top"><a href="'+url('')+'">Tutti i progetti</a><a href="'+(pid?'#p-'+e(pid)+'/materiali':'#oggi')+'">'+(pid?'Materiali e approvazioni':'Oggi')+'</a></div><h1>Revisione</h1>';
  const info='<div class="cxr-status" role="status">'+(msg?'<p>'+e(msg)+'</p>':'')+(busy?'<p>'+e(busy)+'</p>':'')+(waiting?'<p>'+waiting+(waiting===1?' nota conservata':' note conservate')+' su questo dispositivo, da inviare.</p>':'')+'</div>';
  const nhLatest=index.find(x=>x.Progetto==='NH'&&iv.test(x.Pacchetto_R6||''));
- if(!pid)return '<div class="cxr">'+head+info+'<p class="sub">Confronta le versioni e lascia un commento sul punto che stai guardando.</p><div class="cxr-grid">'+index.filter(p=>!['HAB-FABLE','HAB-X1','HAB-X1-ARTE','LL-C1'].includes(p.Progetto)).map(p=>'<a class="card" href="'+projectReview(p.Progetto)+'"><b>'+e(p.Progetto==='NH'?'BALÆN · Revisione':p.Titolo||p.Progetto)+'</b><span>'+e(p.offline?'Salvato su questo dispositivo':'Apri revisione')+'</span>'+(p.Progetto==='NH'?(iv.test(p.Tipografia_landing||'')?topicBadge(landingTypeEd):iv.test(p.Balena_approvata||'')?topicBadge(approvedWhaleEd):''):topicBadge(cardRelease(p),priorCard(p)))+'</a>').join('')+index.map(deliveryLink).join('')+(nhLatest&&iv.test(nhLatest.Pacchetto_R61||'')?'<a class="card" href="'+url('NH','r6')+'"><b>BALÆN R6 · Consegna originale di Claude</b><span>Archivio privato</span></a>':'')+'</div>'+(checking?'<p>Controllo l’indice…</p>':'')+'</div>';
+ if(!pid)return '<div class="cxr">'+head+info+'<p class="sub">Confronta le versioni e lascia un commento sul punto che stai guardando.</p><div class="cxr-grid">'+index.filter(p=>!['HAB-FABLE','HAB-X1','HAB-X1-ARTE','LL-C1'].includes(p.Progetto)).map(p=>'<a class="card" href="'+projectReview(p.Progetto)+'"><b>'+e(p.Progetto==='NH'?'BALÆN · Revisione':p.Titolo||p.Progetto)+'</b><span>'+e(p.offline?'Salvato su questo dispositivo':'Apri revisione')+'</span>'+(p.Progetto==='NH'?(iv.test(p.Collaudo_Qualita||'')?topicBadge(qualityEd):iv.test(p.Tipografia_landing||'')?topicBadge(landingTypeEd):''):topicBadge(cardRelease(p),priorCard(p)))+'</a>').join('')+index.map(deliveryLink).join('')+(nhLatest&&iv.test(nhLatest.Pacchetto_R61||'')?'<a class="card" href="'+url('NH','r6')+'"><b>BALÆN R6 · Consegna originale di Claude</b><span>Archivio privato</span></a>':'')+'</div>'+(checking?'<p>Controllo l’indice…</p>':'')+'</div>';
  if(!archive)return '<div class="cxr">'+head+info+(checking?'<p>Controllo l’indice…</p>':'')+bt('refresh','Riprova')+'</div>';
  const cats='<nav class="cxr-tools" aria-label="Tipo di materiale">'+views.map(([k,label])=>'<a class="btn" '+(cat===k?'aria-current="page"':'')+' href="'+url(pid,k)+'">'+label+'</a>').join('')+'</nav>';
  const selected=cat==='social'&&xid==='reel'?'reel':cat==='social'?'post':cat==='other'?'other':'landing';
  const packing=offlineRuns.get(pid), packingHere=packing?.release===archive.data.release;
  const hasReels=archive.data.items.some(i=>i.kind==='reel'&&i.versions.some(v=>v.video));
  const packStatus=packingHere?'<p class="sub" role="status">'+e(packing.line)+'</p>':'';
- const controls='<div class="card cxr-meta"><div><b>'+e(archive.data.name)+' · '+e(archive.data.release)+'</b><p class="sub">'+e(stale?'Copia salvata; non posso verificare se è l’ultima.':checking?'Controllo in corso.':'Indice verificato '+human(new Date(archive.checked).toISOString()))+'</p></div><div class="cxr-tools">'+bt('refresh','Controlla aggiornamenti')+(archive.offline?bt('clear','Rimuovi copia offline',packing?.running?'disabled':''):'')+bt('offline-all',packing?.running?'Download in corso…':hasReels?'Salva tutto per offline':'Salva per offline',packing?.running||!online()?'disabled':'')+(waiting?bt('sync','Sincronizza note'):'')+(!X.S.mcp&&navigator.onLine?bt('connect','Entra con Google'):'')+'</div>'+packStatus+'</div>';
+ const controls='<div class="card cxr-meta"><div><b>'+e(archive.data.name)+' · '+e(archive.qualityId?qualityCaption:archive.data.release)+'</b><p class="sub">'+e(stale?'Copia salvata; non posso verificare se è l’ultima.':checking?'Controllo in corso.':'Indice verificato '+human(new Date(archive.checked).toISOString()))+'</p></div><div class="cxr-tools">'+bt('refresh','Controlla aggiornamenti')+(archive.offline?bt('clear','Rimuovi copia offline',packing?.running?'disabled':''):'')+bt('offline-all',packing?.running?'Download in corso…':hasReels?'Salva tutto per offline':'Salva per offline',packing?.running||!online()?'disabled':'')+(waiting?bt('sync','Sincronizza note'):'')+(!X.S.mcp&&navigator.onLine?bt('connect','Entra con Google'):'')+'</div>'+packStatus+'</div>';
  if(c.item)return detailView(c,controls,info);
  const formatNav=cat==='social'?'<nav class="cxr-tools" aria-label="Instagram"><a href="'+url(pid,cat)+'" class="btn" '+(selected==='post'?'aria-current="page"':'')+'>Post e caroselli</a><a href="'+url(pid,cat,'reel')+'" class="btn" '+(selected==='reel'?'aria-current="page"':'')+'>Reel</a></nav>':'';
  const list=archive.data.items.filter(i=>i.kind===selected).map(i=>{
   const v=i.versions.find(v=>v.id===i.latest);
-  const oldThumb=v?.id==='r64-landing-type';
+  const oldThumb=i.kind==='landing'&&['r64-landing-type',qualityVersion].includes(v?.id);
   const thumbV=oldThumb?i.versions.slice().reverse().find(x=>x.sizes?.['390']||x.sizes?.['1440']||x.sizes?.['320']):v;
   const thumb=i.kind==='landing'?img(thumbV?.sizes?.['390']||thumbV?.sizes?.['1440']||thumbV?.sizes?.['320']):img(v?.pieces?.[0]?.image||v?.poster);
   const noted=hasSavedNote(i.id,i.latest), historic=!noted&&hasSavedNote(i.id);
-  const latestHint=(['r63-approved-whale','r64-landing-type'].includes(i.latest)||i.id==='L01'&&i.latest.startsWith('r62-whale-'))&&!noted?'<span class="sub">'+(notesRead.at?'○ Ultima versione da commentare':'Stato da verificare')+'</span>':'';
+  const latestHint=['r64-landing-type',qualityVersion].includes(i.latest)&&!noted?'<span class="sub">'+(notesRead.at?'○ Ultima versione da commentare':'Stato da verificare')+'</span>':'';
   return '<a class="card cxr-tile'+(noted?' cxr-commented':historic?' cxr-commented-history':'')+'" href="'+url(pid,cat,i.id)+'">'
    +(thumb?'<div class="cxr-tile-image"><img loading="lazy" decoding="async" src="'+thumb+'" alt=""></div>':'')
    +'<div class="cxr-tile-label"><b>'+e(i.title)+'</b><span class="sub">'+i.versions.length+' versioni · '+e(v?.label||i.latest)+'</span>'+(noted?commentedFlag():historic?commentedFlag('Commentato nello storico'):'')+latestHint+(oldThumb&&thumb?'<span class="sub">Miniatura della versione precedente</span>':'')+'<span class="cxr-open">Apri storico ›</span></div></a>';

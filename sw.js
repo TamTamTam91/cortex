@@ -1,6 +1,6 @@
 /* Cortex app: keeps the app's own files for a quick start. Never stores data from Google. */
-const CACHE = 'cortex-shell-v29-balaen-tipografia';
-const SHELL = ['./', './index.html', './materiali.js', './revisione.js?v=29', './revisione.css?v=15', './lean-review.js?v=16', './lean-review.css?v=16', './habit-review.js?v=17', './balaen-r6.js?v=5', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
+const CACHE = 'cortex-shell-v30-balaen-qualita';
+const SHELL = ['./', './index.html', './materiali.js', './revisione.js?v=30', './revisione.css?v=15', './lean-review.js?v=16', './lean-review.css?v=16', './habit-review.js?v=17', './balaen-r6.js?v=5', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('cortex-shell-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {
