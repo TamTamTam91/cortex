@@ -8,13 +8,28 @@ let dbp, index=[], archive=null, own='', wanted='', busy='', msg='', queue=[], r
 const drafts=new Map(), selections=new Map(), notesRead={at:0};
 const landingSections={L01:'open',L02:'shoes',L03:'evening',L04:'compare',L05:'product',L06:'calves',L07:'goals',L08:'home',L09:'faq',L10:'join'};
 let animateLanding=false, landingAsset=null;
-function landingAvailable(c,v){
- return archive?.data.release==='BALAEN-C1-R4-PRIVATA'&&c.pid==='NH'&&c.item.kind==='landing'&&v.id===c.item.latest&&iv.test(archive.previewId||'')&&Object.hasOwn(landingSections,c.item.id);
+function validPreview(p){
+ return p&&iv.test(p.id||'')&&Number.isSafeInteger(p.bytes)&&p.bytes>0&&p.bytes<=12*1024*1024&&/^[a-f0-9]{64}$/.test(p.sha||'');
+}
+function landingInfo(c,v){
+ if(archive?.data.release!=='BALAEN-C1-R4-PRIVATA'||c.pid!=='NH'||c.item?.kind!=='landing'||!Object.hasOwn(landingSections,c.item.id)||!v)return null;
+ if(archive?.landingCandidate?.version===v.id&&validPreview(archive.landingCandidate.preview))return archive.landingCandidate.preview;
+ if(v.id==='opus-r4-18dic'&&iv.test(archive.previewId||''))return {id:archive.previewId,bytes:3262880,sha:'8a86b638e90e2f859e66dd8bdd6ddb6392dc41ef762f13a7505823dc86650957'};
+ return null;
 }
 function landingFrame(c,v){
  const hash=landingSections[c.item.id];
- if(!landingAvailable(c,v)||!animateLanding||!landingAsset?.url||landingAsset.id!==archive.previewId)return '';
+ if(!landingInfo(c,v)||!animateLanding||!landingAsset?.url||landingAsset.id!==landingInfo(c,v).id)return '';
  return landingAsset.url+'#'+hash;
+}
+function addLandingCandidate(base, raw){
+ const d=JSON.parse(raw);
+ if(d.schema!==1||d.project!=='NH'||d.base!==base.release||d.version!=='astra-r5-foto'||!validPreview(d.preview)||!d.items||!Object.keys(d.items).length||Object.keys(d.items).length>10)throw Error('Indice della candidata non valido.');
+ for(const [id,p] of Object.entries(d.items)){
+  if(!Object.hasOwn(landingSections,id)||!Object.keys(p.sizes||{}).length||Object.keys(p.sizes).some(k=>!['320','390','1440'].includes(k)||!img(p.sizes[k])))throw Error('Anteprima della candidata non valida.');
+ }
+ const latest=base.items.map(item=>Object.hasOwn(d.items,item.id)?{...item,latest:d.version,versions:[...item.versions,{...d.items[item.id],id:d.version,label:'Astra · R5 foto',date:d.date,provenance:d.provenance}]}:item);
+ return [{...base,items:latest},d];
 }
 
 const offlineRuns=new Map(), versionScroll=new Map(), openReviewTools=new Set();
@@ -97,7 +112,22 @@ async function select(force=false){
     const data=changed?parse((await X.call('Google Drive','read_file_content',{fileId:row.Indice_Drive},{cache:false})).fileContent):c.data;
     if(epoch!==request||(take&&onTakeCard()))return;
     if(data.project!==pid||row.Edizione!==data.release)throw new Error('L’edizione in Drive non coincide con quella dichiarata.');
-    archive={data,fileId:row.Indice_Drive,audioFolder:row.Cartella_audio,previewId:iv.test(row.Anteprima_Drive)?row.Anteprima_Drive:'',checked:Date.now(),offline:!!c};
+    const augment=pid==='NH'&&data.release==='BALAEN-C1-R4-PRIVATA'&&iv.test(row.Candidata_Landing||'')?row.Candidata_Landing:'';
+    let combined=data,landingCandidate=null;
+    if(!changed&&!augment&&c.landingCandidate){combined={...data,items:data.items.map(item=>({...item,latest:item.latest===c.landingCandidate.version?'opus-r4-18dic':item.latest,versions:item.versions.filter(v=>v.id!==c.landingCandidate.version)}))};}
+    if(augment){
+     if(!changed&&c.candidateId===augment&&c.landingCandidate){combined=c.data;landingCandidate=c.landingCandidate;}
+     else try{
+      const fixture=await X.call('Google Drive','read_file_content',{fileId:augment},{cache:false});
+      const base=!changed&&c.landingCandidate?{...data,items:data.items.map(item=>({...item,latest:item.latest===c.landingCandidate.version?'opus-r4-18dic':item.latest,versions:item.versions.filter(v=>v.id!==c.landingCandidate.version)}))}:data;
+      [combined,landingCandidate]=addLandingCandidate(base,fixture.fileContent);
+     }catch(err){
+      if(!changed&&c.landingCandidate){combined=c.data;landingCandidate=c.landingCandidate;}
+      msg='Non riesco ad aggiornare la candidata della landing: '+String(err.message||err).slice(0,100);
+     }
+    }
+    if(epoch!==request||(take&&onTakeCard()))return;
+    archive={data:combined,fileId:row.Indice_Drive,audioFolder:row.Cartella_audio,previewId:iv.test(row.Anteprima_Drive)?row.Anteprima_Drive:'',landingCandidate,candidateId:landingCandidate?(landingCandidate===c?.landingCandidate?c.candidateId:augment):'',checked:Date.now(),offline:!!c};
     if(c) try{await save('archives',pid,archive)}catch{archive.offline=false;msg='La copia offline non è stata aggiornata. Libera spazio e risalva.';}
     stale=false;
    } else {msg='Non c’è ancora un indice verificato per questo progetto.';}
@@ -146,7 +176,7 @@ function renderVersion(v,c,primary){
  const part=(v.pieces||[]).find(p=>p.id===c.piece?.id);
  const p=c.item.kind==='landing'?v.sizes?.[c.s.size]:part?.image||v.poster;
  const link=safe(v.source);
- const live=landingAvailable(c,v), inline=landingFrame(c,v);
+ const live=!!landingInfo(c,v), inline=landingFrame(c,v);
  const video=v.video&&(!v.videoPart||v.videoPart===part?.id)?v.video:'';
  const noted=hasSavedNote(c.item.id,v.id,part?.id||'');
  return '<article class="card cxr-version'+(noted?' cxr-commented':'')+'" data-cxr-pane="'+(primary?'a':'b')+'" data-cxr-media-key="'+e(c.key+'|'+v.id)+'" '+(primary?'data-cxr-main':'')+'><div class="ch"><h3>'+(c.b?'<span class="cxr-pane-tag">'+(primary?'A':'B')+'</span> ':'')+e(v.label)+'</h3><span class="chip">'+e(v.id===c.item.latest?(stale?'Ultima nella copia':'Ultima registrata'):'Storico')+'</span>'+(noted?commentedFlag(part?'Tavola commentata':'Commentato'):'')+'</div>'
@@ -443,25 +473,25 @@ document.addEventListener('click',ev=>{
   ev.preventDefault();ev.stopPropagation();
  }
 },true);
-async function landingBytes(id){
+async function landingBytes(info){
  if(!online())throw Error('Per aprire la landing privata, accedi a Google con internet.');
- const file=await X.call('Google Drive','get_media',{fileId:id},{cache:false});
- if(!(file instanceof Blob)||file.size!==3262880)throw Error('L’anteprima non corrisponde alla copia verificata.');
+ const file=await X.call('Google Drive','get_media',{fileId:info.id},{cache:false});
+ if(!(file instanceof Blob)||file.size!==info.bytes)throw Error('L’anteprima non corrisponde alla copia verificata.');
  const bytes=await file.arrayBuffer();
  const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
- if(sha!=='8a86b638e90e2f859e66dd8bdd6ddb6392dc41ef762f13a7505823dc86650957')throw Error('L’anteprima non corrisponde alla copia verificata.');
+ if(sha!==info.sha)throw Error('L’anteprima non corrisponde alla copia verificata.');
  return bytes;
 }
 async function toggleLanding(b){
  const c=current(), shown=b.closest('[data-cxr-pane]')?.dataset.cxrPane==='b'?c.b:c.a;
- if(!shown||!landingAvailable(c,shown))return;
+ const info=landingInfo(c,shown);if(!info)return;
  if(landingFrame(c,shown)){animateLanding=false;rerender(!!take);return;}
- const id=archive.previewId;
+ const id=info.id;
  b.disabled=true;b.textContent='Carico le animazioni…';
  try{
   if(!landingAsset?.url||landingAsset.id!==id){
-   const bytes=await landingBytes(id);
-   if(archive?.previewId!==id||!reviewing())return;
+   const bytes=await landingBytes(info);
+   if(!reviewing()||landingInfo(c,shown)?.id!==id)return;
    if(landingAsset)URL.revokeObjectURL(landingAsset.url);
    const html=new TextDecoder().decode(bytes).replace(/<\/body>/i,`<script>window.addEventListener('load',()=>{const t=document.getElementById(location.hash.slice(1));if(t)t.scrollIntoView({block:'start',behavior:'instant'});},{once:true});<\/script></body>`);
    landingAsset={id,url:URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}))};
@@ -469,16 +499,16 @@ async function toggleLanding(b){
   animateLanding=true;rerender(!!take);
  }finally{if(b.isConnected){b.disabled=false;b.textContent='Mostra animazioni';}}
 }
-async function openLanding(){
+async function openLanding(b){
  if(!online())throw Error('Per aprire la landing privata, accedi a Google con internet.');
- const {pid,item}=current(), id=archive?.previewId;
- if(pid!=='NH'||item?.kind!=='landing'||archive.data.release!=='BALAEN-C1-R4-PRIVATA'||!iv.test(id||''))return;
+ const c=current(), shown=b.closest('[data-cxr-pane]')?.dataset.cxrPane==='b'?c.b:c.a;
+ const info=landingInfo(c,shown);if(!info)return;
  const popup=window.open('about:blank','_blank');if(!popup)throw Error('Consenti l’apertura di una nuova scheda e riprova.');
  popup.opener=null;
  try{
   popup.document.title='BALÆN · Anteprima privata';
   popup.document.body.textContent='Carico la landing privata…';
-  const bytes=await landingBytes(id);
+  const bytes=await landingBytes(info);
   if(!popup.closed){
    const u=URL.createObjectURL(new Blob([bytes],{type:'text/html;charset=utf-8'}));
    popup.location.replace(u);setTimeout(()=>URL.revokeObjectURL(u),120000);
@@ -492,7 +522,7 @@ document.addEventListener('click',async ev=>{
  const b=ev.target.closest('[data-cxr]');if(!b||b.disabled)return; const cmd=b.dataset.cxr;
  if(pending||(take&&(!onTakeCard()||(!versionActions.has(cmd)&&!['stop','play','zoom','toggle-landing'].includes(cmd)))))return;
  try{
-  if(cmd==='open-landing'){await openLanding();return;}
+  if(cmd==='open-landing'){await openLanding(b);return;}
   if(cmd==='toggle-landing'){await toggleLanding(b);return;}
   if(cmd==='refresh'){if(!rec)await select(true);}
   if(cmd==='jump'){
