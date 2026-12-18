@@ -120,3 +120,15 @@ body:has(.cxr) .claude-go{display:none}
 .cxr-focus [aria-disabled=true]{opacity:.64;cursor:default}
 .cxr-review-actions button:disabled{opacity:.64;cursor:default}
 
+
+/* A solid frame marks the current version; a dashed frame marks older feedback. */
+.cxr .cxr-commented { outline: 2px solid #16836c; outline-offset: -2px; }
+.cxr .cxr-commented-history { outline: 2px dashed #65738b; outline-offset: -2px; }
+.cxr .cxr-commented-flag {
+ display: inline-flex; align-items: center; gap: .32rem; width: fit-content;
+ padding: .12rem .45rem; border-radius: .45rem; background: #e4f6ed;
+ color: #155346; font-size: .75rem; font-weight: 750; line-height: 1.4;
+}
+.cxr .cxr-commented-flag::before { content: '✓'; }
+.cxr .cxr-commented-history .cxr-commented-flag { background: #e9edf4; color: #3f4c64; }
+.cxr .cxr-tile:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
