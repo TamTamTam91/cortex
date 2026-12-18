@@ -14,6 +14,7 @@ function validPreview(p){
 function landingInfo(c,v){
  if(archive?.data.release!=='BALAEN-C1-R4-PRIVATA'||c.pid!=='NH'||c.item?.kind!=='landing'||!Object.hasOwn(landingSections,c.item.id)||!v)return null;
  if(archive?.landingCandidate?.version===v.id&&validPreview(archive.landingCandidate.preview))return archive.landingCandidate.preview;
+ if(c.item.id==='L01'&&validPreview(v.whalePreview))return v.whalePreview;
  if(v.id==='opus-r4-18dic'&&iv.test(archive.previewId||''))return {id:archive.previewId,bytes:3262880,sha:'8a86b638e90e2f859e66dd8bdd6ddb6392dc41ef762f13a7505823dc86650957'};
  return null;
 }
@@ -30,6 +31,18 @@ function addLandingCandidate(base, raw){
  }
  const latest=base.items.map(item=>Object.hasOwn(d.items,item.id)?{...item,latest:d.version,versions:[...item.versions,{...d.items[item.id],id:d.version,label:'Astra · R5 foto',date:d.date,provenance:d.provenance}]}:item);
  return [{...base,items:latest},d];
+}
+
+function addWhaleCandidates(base,raw){
+ const d=JSON.parse(raw);
+ if(!d||d.schema!==1||d.project!=='NH'||d.item!=='L01'||d.base!==base.release||!Array.isArray(d.options)||d.options.length!==4)throw Error('Indice balene non valido.');
+ const target=base.items.find(i=>i.kind==='landing'&&i.id==='L01');
+ if(!target)throw Error('Apertura non trovata.');
+ const opts=d.options.map((o,i)=>{
+  if(!o||o.id!=='r62-whale-'+(i+1)||!validPreview(o.preview)||!['320','390','1440'].every(k=>img(o.sizes?.[k])))throw Error('Anteprima balena non valida.');
+  return {id:o.id,label:'R6.2 · Balena '+(i+1),date:d.date,provenance:d.provenance,sizes:o.sizes,whalePreview:o.preview};
+ });
+ return {...base,items:base.items.map(i=>i===target?{...i,latest:opts[0].id,versions:[...i.versions,...opts]}:i)};
 }
 
 const offlineRuns=new Map(), versionScroll=new Map(), openReviewTools=new Set();
@@ -95,7 +108,7 @@ const priorCard=row=>row.Progetto==='MUSIC'&&index.some(x=>x.Progetto==='MUSIC-R
 const topicBadge=(release,prior=false)=>prior?'<span class="cxr-commented-flag" style="color:#56565e;background:#f0f0f2">Versione precedente</span>':!release||!reviewVersions?'<span class="cxr-commented-flag" style="color:#56565e;background:#f0f0f2">Stato da verificare</span>':reviewVersions.has(release)?commentedFlag('✓ Ultima versione commentata'):'<span class="cxr-commented-flag" style="color:#734914;background:#fff2da">○ Ultima versione da commentare</span>';
 
 const projectReview=p=>p==='MUSIC-R1'?url('MUSIC','mockup'):url(p,p==='LL'||p==='MUSIC'?'corso':p==='HAB'?'x1-arte':'landing');
-function deliveryLink(row){if(row?.Progetto==='NH'&&iv.test(row.Pacchetto_R6||''))return '<a class="card" href="'+url('NH',iv.test(row.Pacchetto_R61||'')?'r6-1':'r6')+'"><b>'+e(iv.test(row.Pacchetto_R61||'')?'BALÆN R6.1 · Ultima versione':'BALÆN R6 · Ultima consegna Claude')+'</b><span>Apri landing, tavole e reel in Cortex</span>'+topicBadge(cardRelease(row))+'</a>';const href=safe(row?.Consegna_privata||'');if(!href||!['claude.ai'].includes(new URL(href).hostname)||!new URL(href).pathname.startsWith('/artifact/'))return '';return '<a class="card" href="'+e(href)+'" target="_blank" rel="noopener noreferrer"><b>'+e(row.Titolo_consegna||'Consegna privata')+'</b><span>'+e(row.Nota_consegna||'Apri nella fonte privata')+'</span></a>';}
+function deliveryLink(row){if(row?.Progetto==='NH'&&iv.test(row.Pacchetto_R6||''))return '<a class="card" href="'+url('NH',iv.test(row.Pacchetto_R61||'')?'r6-1':'r6')+'"><b>BALÆN · Pacchetto per Natasha</b><span>Archivio privato, separato dalla tua revisione</span></a>';const href=safe(row?.Consegna_privata||'');if(!href||!['claude.ai'].includes(new URL(href).hostname)||!new URL(href).pathname.startsWith('/artifact/'))return '';return '<a class="card" href="'+e(href)+'" target="_blank" rel="noopener noreferrer"><b>'+e(row.Titolo_consegna||'Consegna privata')+'</b><span>'+e(row.Nota_consegna||'Apri nella fonte privata')+'</span></a>';}
 async function select(force=false){
  if(isWorkspaceReview())return;
  if(!reviewing()||(take&&onTakeCard()))return;
@@ -115,7 +128,9 @@ async function select(force=false){
    await readIndex();if(epoch!==request)return;
    const row=index.find(x=>x.Progetto===pid);
    if(row){
-    const changed=!c||c.fileId!==row.Indice_Drive||c.data.release!==row.Edizione;
+    const whaleId=pid==='NH'&&iv.test(row.Prove_Balena||'')?row.Prove_Balena:'';
+    const nextCandidateId=pid==='NH'&&iv.test(row.Candidata_Landing||'')?row.Candidata_Landing:'';
+    const changed=!c||c.fileId!==row.Indice_Drive||c.data.release!==row.Edizione||(c.whaleId||'')!==whaleId||(c.candidateId||'')!==nextCandidateId;
     const data=changed?parse((await X.call('Google Drive','read_file_content',{fileId:row.Indice_Drive},{cache:false})).fileContent):c.data;
     if(epoch!==request||(take&&onTakeCard()))return;
     if(data.project!==pid||row.Edizione!==data.release)throw new Error('L’edizione in Drive non coincide con quella dichiarata.');
@@ -133,8 +148,16 @@ async function select(force=false){
       msg='Non riesco ad aggiornare la candidata della landing: '+String(err.message||err).slice(0,100);
      }
     }
+    let appliedWhaleId=changed?'':c.whaleId||'';
+    if(whaleId&&changed){
+     try{
+      const fixture=await X.call('Google Drive','read_file_content',{fileId:whaleId},{cache:false});
+      combined=addWhaleCandidates(combined,fixture.fileContent);
+      appliedWhaleId=whaleId;
+     }catch(err){msg='Le prove della balena non sono ancora disponibili. Riprova.';}
+    }
     if(epoch!==request||(take&&onTakeCard()))return;
-    archive={data:combined,fileId:row.Indice_Drive,audioFolder:row.Cartella_audio,previewId:iv.test(row.Anteprima_Drive)?row.Anteprima_Drive:'',landingCandidate,candidateId:landingCandidate?(landingCandidate===c?.landingCandidate?c.candidateId:augment):'',checked:Date.now(),offline:!!c};
+    archive={data:combined,whaleId:appliedWhaleId,fileId:row.Indice_Drive,audioFolder:row.Cartella_audio,previewId:iv.test(row.Anteprima_Drive)?row.Anteprima_Drive:'',landingCandidate,candidateId:landingCandidate?(landingCandidate===c?.landingCandidate?c.candidateId:augment):'',checked:Date.now(),offline:!!c};
     if(c) try{await save('archives',pid,archive)}catch{archive.offline=false;msg='La copia offline non è stata aggiornata. Libera spazio e risalva.';}
     stale=false;
    } else {msg='Non c’è ancora un indice verificato per questo progetto.';}
@@ -205,7 +228,9 @@ function picker(c){
  const disabled=pending&&!rec?' disabled':'';
  const reversed=c.item.versions.slice().reverse();
  const newer=reversed.find(v=>v.id===c.item.latest);
- const opts=[newer,...reversed.filter(v=>v!==newer)].map(v=>{
+ const alternatives=reversed.filter(v=>v!==newer);
+ if(newer?.id.startsWith('r62-whale-'))alternatives.sort((a,b)=>{const rank=v=>/^r62-whale-[1-4]$/.test(v.id)?Number(v.id.at(-1)):10;return rank(a)-rank(b);});
+ const opts=[newer,...alternatives].map(v=>{
   const isA=v.id===c.a.id,isB=v.id===c.b?.id;
   const active=compare?isB:isA;
   const m=versionMeta(v);
@@ -276,7 +301,7 @@ function view(){
  const head='<div class="cxr-top"><a href="'+url('')+'">Tutti i progetti</a><a href="'+(pid?'#p-'+e(pid)+'/materiali':'#oggi')+'">'+(pid?'Materiali e approvazioni':'Oggi')+'</a></div><h1>Revisione</h1>';
  const info='<div class="cxr-status" role="status">'+(msg?'<p>'+e(msg)+'</p>':'')+(busy?'<p>'+e(busy)+'</p>':'')+(waiting?'<p>'+waiting+(waiting===1?' nota conservata':' note conservate')+' su questo dispositivo, da inviare.</p>':'')+'</div>';
  const nhLatest=index.find(x=>x.Progetto==='NH'&&iv.test(x.Pacchetto_R6||''));
- if(!pid)return '<div class="cxr">'+head+info+'<p class="sub">Confronta le versioni e lascia un commento sul punto che stai guardando.</p><div class="cxr-grid">'+index.filter(p=>(p.Progetto!=='NH'||!nhLatest)&&!['HAB-FABLE','HAB-X1','HAB-X1-ARTE','LL-C1'].includes(p.Progetto)).map(p=>'<a class="card" href="'+projectReview(p.Progetto)+'"><b>'+e(p.Titolo||p.Progetto)+'</b><span>'+e(p.offline?'Salvato su questo dispositivo':'Apri revisione')+'</span>'+topicBadge(cardRelease(p),priorCard(p))+'</a>').join('')+index.map(deliveryLink).join('')+(nhLatest?'<a class="card" href="'+url('NH','landing')+'"><b>BALÆN · Storico</b><span>Landing e reel delle versioni precedenti</span>'+topicBadge('',true)+'</a>'+(iv.test(nhLatest.Pacchetto_R61||'')?'<a class="card" href="'+url('NH','r6')+'"><b>BALÆN R6 · Storico</b><span>Consegna originale di Claude</span>'+topicBadge('',true)+'</a>':''):'')+'</div>'+(checking?'<p>Controllo l’indice…</p>':'')+'</div>';
+ if(!pid)return '<div class="cxr">'+head+info+'<p class="sub">Confronta le versioni e lascia un commento sul punto che stai guardando.</p><div class="cxr-grid">'+index.filter(p=>!['HAB-FABLE','HAB-X1','HAB-X1-ARTE','LL-C1'].includes(p.Progetto)).map(p=>'<a class="card" href="'+projectReview(p.Progetto)+'"><b>'+e(p.Progetto==='NH'?'BALÆN · Revisione':p.Titolo||p.Progetto)+'</b><span>'+e(p.offline?'Salvato su questo dispositivo':'Apri revisione')+'</span>'+(p.Progetto==='NH'?'':topicBadge(cardRelease(p),priorCard(p)))+'</a>').join('')+index.map(deliveryLink).join('')+(nhLatest&&iv.test(nhLatest.Pacchetto_R61||'')?'<a class="card" href="'+url('NH','r6')+'"><b>BALÆN R6 · Consegna originale di Claude</b><span>Archivio privato</span></a>':'')+'</div>'+(checking?'<p>Controllo l’indice…</p>':'')+'</div>';
  if(!archive)return '<div class="cxr">'+head+info+(checking?'<p>Controllo l’indice…</p>':'')+bt('refresh','Riprova')+'</div>';
  const cats='<nav class="cxr-tools" aria-label="Tipo di materiale">'+views.map(([k,label])=>'<a class="btn" '+(cat===k?'aria-current="page"':'')+' href="'+url(pid,k)+'">'+label+'</a>').join('')+'</nav>';
  const selected=cat==='social'&&xid==='reel'?'reel':cat==='social'?'post':cat==='other'?'other':'landing';
@@ -290,9 +315,10 @@ function view(){
   const v=i.versions.find(v=>v.id===i.latest);
   const thumb=i.kind==='landing'?img(v?.sizes?.['390']||v?.sizes?.['1440']||v?.sizes?.['320']):img(v?.pieces?.[0]?.image||v?.poster);
   const noted=hasSavedNote(i.id,i.latest), historic=!noted&&hasSavedNote(i.id);
+  const latestHint=i.id==='L01'&&i.latest.startsWith('r62-whale-')&&!noted?'<span class="sub">'+(notesRead.at?'○ Ultima versione da commentare':'Stato da verificare')+'</span>':'';
   return '<a class="card cxr-tile'+(noted?' cxr-commented':historic?' cxr-commented-history':'')+'" href="'+url(pid,cat,i.id)+'">'
    +(thumb?'<div class="cxr-tile-image"><img loading="lazy" decoding="async" src="'+thumb+'" alt=""></div>':'')
-   +'<div class="cxr-tile-label"><b>'+e(i.title)+'</b><span class="sub">'+i.versions.length+' versioni · '+e(v?.label||i.latest)+'</span>'+(noted?commentedFlag():historic?commentedFlag('Commentato nello storico'):'')+'<span class="cxr-open">Apri storico ›</span></div></a>';
+   +'<div class="cxr-tile-label"><b>'+e(i.title)+'</b><span class="sub">'+i.versions.length+' versioni · '+e(v?.label||i.latest)+'</span>'+(noted?commentedFlag():historic?commentedFlag('Commentato nello storico'):'')+latestHint+'<span class="cxr-open">Apri storico ›</span></div></a>';
  }).join('');
  return '<div class="cxr">'+head+controls+info+deliveryLink(index.find(r=>r.Progetto===pid))+cats+formatNav+'<div class="cxr-grid cxr-gallery">'+(list||'<p class="sub">Nessun contenuto di questo tipo nell’indice.</p>')+'</div></div>';
 }
