@@ -5,14 +5,15 @@ const X=window.CX,RH=window.CortexReview?.habit,RM=window.CortexReview?.music;if
 const reviewFor=project=>project==='MUSIC'?RM:RH;
 const R={sync:()=>RH.sync(),add:n=>reviewFor(n.project).add(n),list:()=>reviewFor(projectOf(selected)).list(),audio:n=>reviewFor(projectOf(selected)).audio(n)};
 const musicRoute=()=>/^#revisione\/MUSIC(?:\/(?:corso|landing))?\/?$/.test(location.hash);
-const route=()=>musicRoute()||/^#revisione\/HAB(?:\/(?:app|landing|fable|x1))?\/?$/.test(location.hash);
+const route=()=>musicRoute()||/^#revisione\/HAB(?:\/(?:app|landing|fable|x1|x1-arte))?\/?$/.test(location.hash);
 const projectOf=build=>build===music?'MUSIC':'HAB';
 const address=build=>build===music?'#revisione/MUSIC/corso':'#revisione/HAB/'+build.path;
 const pv={release:'HAB-PV3-CORTEX-01',version:'PV3',row:'HAB',label:'PV3 · app completa',path:'app',sha:'3ccb9bed13d922183df7cf88d06c161b69bc3530567f5194af730ddbaa7d5be7'};
 const fable={release:'HAB-FABLE-20261215',version:'Fable-20261215',row:'HAB-FABLE',label:'Fable · 15 dic · mockup',path:'fable',sha:'54ed4b1f2b331651dd012ee7c06b8085251881ec2a9103854ac0f37a317b903d'};
 const x1={release:'HAB-PV3-X1-C1',version:'X1-C1',row:'HAB-X1',label:'X1 · 18 dic · candidata privata',path:'x1',sha:'73a349847890610936250dc765cea7a151e95b7ce2ec2f9cf91b0ba81e2bc1dc'};
+const art={release:'HAB-PV3-X1-ARTE-01',version:'X1-ARTE-01',row:'HAB-X1-ARTE',label:'X1 · immagini · candidata privata',path:'x1-arte',sha:'02ac907c8b5d8b127c4020c4a93fcf556516c4f6daf0c996c442d0e68042ccdd'};
 const music={release:'DSO-G1-C1',version:'C1',row:'MUSIC',label:'C1 · candidata privata',path:'corso',sha:'44ba095a13fc4a1029215f8249b2d94904ededc87ecf8cf748867276a47cf227'};
-const edition=()=>{if(musicRoute())return music;const h=location.hash.replace(/\/$/,'');return h.endsWith('/fable')?fable:h.endsWith('/app')?pv:x1;};
+const edition=()=>{if(musicRoute())return music;const h=location.hash.replace(/\/$/,'');return h.endsWith('/fable')?fable:h.endsWith('/app')?pv:h.endsWith('/x1')?x1:art;};
 let selected, fableTarget=null;
 const fNames={promessa:'01 · Promessa', 'come-funziona':'02 · Come funziona',prova:'03 · Prova il timbro',nome:'04 · Nome',abitudine:'05 · Prima abitudine',piano:'06 · Piano e frequenza',oggi:'07 · Abitudini / Oggi',calendario:'08 · Calendario'};
 const ID=/^[A-Za-z0-9_-]{1,140}$/;
@@ -32,7 +33,7 @@ function mount(){
  root.innerHTML=`
  <div class="cxl-controls" aria-label="Comandi della revisione">
   <a class="btn" id="cxh-back" href="#p-HAB">← Progetto Habitnik</a><strong class="cxl-toplabel">Habitnik</strong>
-  <select id="cxh-edition" aria-label="Versione Habitnik"><option value="x1">X1 · 18 dic · candidata privata</option><option value="fable">Fable · 15 dic · mockup</option><option value="app">PV3 · app completa</option></select>
+  <select id="cxh-edition" aria-label="Versione Habitnik"><option value="x1-arte">X1 · immagini · candidata privata</option><option value="x1">X1 · 18 dic · candidata privata</option><option value="fable">Fable · 15 dic · mockup</option><option value="app">PV3 · app completa</option></select>
   <select id="cxh-mode" aria-label="Modalità vocale"><option value="pin">Questa pagina</option><option value="track">Segui il percorso</option></select>
   <button class="btn" id="cxh-record" type="button" disabled>🎙 Registra</button>
   <button class="btn" id="cxh-mark" type="button" hidden>Segna punto</button>
@@ -112,11 +113,11 @@ function hrefKey(ref,base='index.html'){
  if(!ref||/^(?:#|data:|blob:)/i.test(ref))return '';
  try{const u=new URL(ref,new URL(base,RES));return u.origin===RES.origin?decodeURIComponent(u.pathname.slice(1)):'';}catch{return '';}
 }
-function bootHabitnik(assets,pre,isMusic){
+function bootHabitnik(assets,pre,isMusic,isArt){
  const base='https://habitnik.local/';
  const route=a=>{try{return decodeURIComponent(new URL(String(a),base).pathname.slice(1));}catch{return '';}};
  const asset=a=>assets[route(a)]||a;
- const css=s=>String(s).replace(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*?))\s*\)/gi,(all,x,y,z)=>{const a=(x??y??z??'').trim(),u=asset(a);return u===a?all:'url("'+u+'")';});
+ const css=s=>String(s).replace(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*?))\s*\)/gi,(all,x,y,z)=>{const a=(x??y??z??'').trim(),u=asset(a);return u===a?all:isArt?'url('+u+')':'url("'+u+'")';});
  const html=s=>typeof s!=='string'?s:css(s.replace(/(\b(?:src|poster|href|xlink:href)\s*=\s*)(["'])(.*?)\2/gi,(all,lead,q,a)=>{const u=asset(a);return u===a?all:lead+q+u+q;}));
  const E=Element.prototype;
  const attr=E.setAttribute;
@@ -151,23 +152,35 @@ function bootHabitnik(assets,pre,isMusic){
 async function loadHabitnik(indexId,onProgress,build){
  const get=id=>X.call('Google Drive','get_media',{fileId:id},{cache:false});
  const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('');
- const index=await get(indexId);
- if(index.size<150||index.size>3000)throw Error('Indice della prova non valido.');
- const indexBytes=await index.arrayBuffer();
- if(await hash(indexBytes)!==build.sha)throw Error('Indice della prova non verificato.');
- const m=JSON.parse(new TextDecoder().decode(indexBytes));
- if(m.project!==projectOf(build)||m.release!==build.release||!Array.isArray(m.parts)||(build===music?(m.parts.length<1||m.parts.length>3):m.parts.length!==7)||typeof DecompressionStream!=='function')throw Error('Versione o formato della prova non compatibile.');
- const data=[];let done=0;
- for(let start=0;start<m.parts.length;start+=3){
-  const batch=await Promise.all(m.parts.slice(start,start+3).map(async p=>{
-   if(!ID.test(p.id)||!Number.isInteger(p.size)||p.size<1||p.size>8000000||!/^[a-f0-9]{64}$/.test(p.sha))throw Error('Riferimento della prova non valido.');
-   const blob=await get(p.id);
-   if(blob.size!==p.size||await hash(await blob.arrayBuffer())!==p.sha)throw Error('Una parte della prova non coincide con la copia verificata.');
-   onProgress(++done,m.parts.length);return blob;
-  }));
-  data.push(...batch);
- }
- const files=await new Response(new Blob(data).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+ const filesFrom=async(id,def,overlay=false)=>{
+  const index=await get(id);
+  if(index.size<150||index.size>3000)throw Error('Indice della prova non valido.');
+  const indexBytes=await index.arrayBuffer();
+  if(await hash(indexBytes)!==def.sha)throw Error('Indice della prova non verificato.');
+  const m=JSON.parse(new TextDecoder().decode(indexBytes));
+  if(m.project!==projectOf(def)||m.release!==def.release||!Array.isArray(m.parts)||((def===music||overlay)?(m.parts.length<1||m.parts.length>3):m.parts.length!==7)||typeof DecompressionStream!=='function')throw Error('Versione o formato della prova non compatibile.');
+  if(overlay&&!ID.test(m.base||''))throw Error('Versione di base non valida.');
+  const data=[];let done=0;
+  for(let start=0;start<m.parts.length;start+=3){
+   const batch=await Promise.all(m.parts.slice(start,start+3).map(async p=>{
+    if(!ID.test(p.id)||!Number.isInteger(p.size)||p.size<1||p.size>8000000||!/^[a-f0-9]{64}$/.test(p.sha))throw Error('Riferimento della prova non valido.');
+    const blob=await get(p.id);
+    if(blob.size!==p.size||await hash(await blob.arrayBuffer())!==p.sha)throw Error('Una parte della prova non coincide con la copia verificata.');
+    onProgress(++done,m.parts.length,overlay?'immagini':'app');return blob;
+   }));
+   data.push(...batch);
+  }
+  const f=await new Response(new Blob(data).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+  return {f,base:m.base};
+ };
+ let files;
+ if(build===art){
+  const overlay=await filesFrom(indexId,art,true);
+  const allow=/^(?:index\.html|rifinitura\/rf-(?:core|primo|storia)\.js|rifinitura\/rf\.css|asset-x1\/[A-Za-z0-9_-]+\.(?:webp|png|css))$/;
+  const entries=Object.entries(overlay.f);
+  if(!entries.length||entries.length>48||entries.some(([k,v])=>!allow.test(k)||!Array.isArray(v)||v.length!==3||typeof v[1]!=='string'||typeof v[2]!=='boolean'))throw Error('Pacchetto delle immagini non valido.');
+  files=Object.assign(Object.create(null),(await filesFrom(overlay.base,x1)).f,overlay.f);
+ }else files=(await filesFrom(indexId,build)).f;
  const assets=Object.create(null);
  for(const [k,v] of Object.entries(files))if(v[2])assets[k]=makeURL(fromBase64(v[1]),v[0]);
  for(const [k,v] of Object.entries(files)) if(!v[2]&&k!=='index.html'){
@@ -175,7 +188,7 @@ async function loadHabitnik(indexId,onProgress,build){
   assets[k]=makeURL(source,v[0]);
  }
  const csp='default-src none; script-src blob: unsafe-inline; style-src blob: unsafe-inline; img-src blob: data:; font-src blob: data:; media-src blob: data:; connect-src blob: data:; worker-src blob:; form-action none; base-uri none; object-src none'.replaceAll('none',"'none'").replaceAll('unsafe-inline',"'unsafe-inline'");
- const markup=files['index.html'][1].replace(/(\b(?:src|href)\s*=\s*)(["'])(.*?)\2/gi,(s,x,q,k)=>assets[hrefKey(k)]?x+q+assets[hrefKey(k)]+q:s).replace(/<head>/i,'<head><meta http-equiv="Content-Security-Policy" content="'+csp+'"><script>('+bootHabitnik.toString()+')('+JSON.stringify(assets).replaceAll('<','\\u003c')+','+JSON.stringify(build===music?'cortex-music-c1.':build===x1?'cortex-hab-x1-c1.':'cortex-hab-pv3.')+','+String(build===music)+');<\/script>');
+ const markup=files['index.html'][1].replace(/(\b(?:src|href)\s*=\s*)(["'])(.*?)\2/gi,(s,x,q,k)=>assets[hrefKey(k)]?x+q+assets[hrefKey(k)]+q:s).replace(/<head>/i,'<head><meta http-equiv="Content-Security-Policy" content="'+csp+'"><script>('+bootHabitnik.toString()+')('+JSON.stringify(assets).replaceAll('<','\\u003c')+','+JSON.stringify(build===music?'cortex-music-c1.':build===art?'cortex-hab-x1-arte.':build===x1?'cortex-hab-x1-c1.':'cortex-hab-pv3.')+','+String(build===music)+','+String(build===art)+');<\/script>');
  return makeURL(markup,'text/html;charset=utf-8');
 }
 
@@ -209,7 +222,7 @@ async function openCourse(force=false){
   const build=selected;const a=rows.filter(v=>v.Progetto===build.row);
   const v=a[0];
   if(a.length!==1||!v||v.Edizione!==build.release||!ID.test(v.Indice_Drive)||!ID.test(v.Cartella_audio))throw new Error('La revisione dell’app non è ancora configurata.');
-  const payload=await (build===fable?loadFable(v.Indice_Drive):loadHabitnik(v.Indice_Drive,(n,t)=>opening('Carico l’anteprima privata: '+n+'/'+t+' parti…'),build));
+  const payload=await (build===fable?loadFable(v.Indice_Drive):loadHabitnik(v.Indice_Drive,(n,t,k)=>opening('Carico '+k+': '+n+'/'+t+' parti…'),build));
   if(!route()||edition()!==build){destroyBundle();sourceURL=null;loadState='';after();return;}
   source={audioFolder:v.Cartella_audio,edition:build};
   if(build===fable){
