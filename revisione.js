@@ -87,9 +87,10 @@ async function readIndex(){index=(await X.readTab('REVISIONI_INDICE',true)).filt
 const isLeanCourse=()=>/^#revisione\/LL(?:\/(?:corso|landing))?\/?$/.test(location.hash);
 const isHabitApp=()=>/^#revisione\/HAB(?:\/(?:app|landing|fable|x1|x1-arte))?\/?$/.test(location.hash);
 const isMusicReview=()=>/^#revisione\/MUSIC(?:\/(?:corso|landing|mockup))?\/?$/.test(location.hash);
-const isWorkspaceReview=()=>isLeanCourse()||isHabitApp()||isMusicReview();
+const isBalaenR6=()=>/^#revisione\/NH\/r6\/?$/.test(location.hash);
+const isWorkspaceReview=()=>isLeanCourse()||isHabitApp()||isMusicReview()||isBalaenR6();
 const projectReview=p=>p==='MUSIC-R1'?url('MUSIC','mockup'):url(p,p==='LL'||p==='MUSIC'?'corso':p==='HAB'?'x1-arte':'landing');
-function deliveryLink(row){const href=safe(row?.Consegna_privata||'');if(!href||!['claude.ai'].includes(new URL(href).hostname)||!new URL(href).pathname.startsWith('/artifact/'))return '';return '<a class="card" href="'+e(href)+'" target="_blank" rel="noopener noreferrer"><b>'+e(row.Titolo_consegna||'Consegna privata')+'</b><span>'+e(row.Nota_consegna||'Apri nella fonte privata')+'</span></a>';}
+function deliveryLink(row){if(row?.Progetto==='NH'&&iv.test(row.Pacchetto_R6||''))return '<a class="card" href="'+url('NH','r6')+'"><b>BALÆN R6 · Ultima consegna Claude</b><span>Apri landing, tavole e reel in Cortex</span></a>';const href=safe(row?.Consegna_privata||'');if(!href||!['claude.ai'].includes(new URL(href).hostname)||!new URL(href).pathname.startsWith('/artifact/'))return '';return '<a class="card" href="'+e(href)+'" target="_blank" rel="noopener noreferrer"><b>'+e(row.Titolo_consegna||'Consegna privata')+'</b><span>'+e(row.Nota_consegna||'Apri nella fonte privata')+'</span></a>';}
 async function select(force=false){
  if(isWorkspaceReview())return;
  if(!reviewing()||(take&&onTakeCard()))return;
@@ -598,7 +599,7 @@ window.addEventListener('online',()=>{if(reviewing()){
 }});
 window.addEventListener('offline',()=>{if(reviewing()){stale=true;rerender();}});
 let last=0;
-function after(){if(isHabitApp()||isMusicReview()){window.CortexHabitReview?.after();return;}if(isLeanCourse()){window.CortexLeanReview?.after();return;}if(!reviewing())return;if(online()&&Date.now()-last>1000&&(!index.length||stale)){last=Date.now();if(!checking)select(true).catch(()=>{});} }
+function after(){window.CortexBalaenR6?.after();if(isBalaenR6())return;if(isHabitApp()||isMusicReview()){window.CortexHabitReview?.after();return;}if(isLeanCourse()){window.CortexLeanReview?.after();return;}if(!reviewing())return;if(online()&&Date.now()-last>1000&&(!index.length||stale)){last=Date.now();if(!checking)select(true).catch(()=>{});} }
 const privateReview=(project,kind)=>({
  async add(n){
   if(n.project!==project||n.kind!==kind||!iv.test(n.audioFolder)||!iv.test(n.release)||!iv.test(n.item)||!n.text?.trim()&&!n.audio?.size)throw new Error('Riferimento alla lezione non valido.');
