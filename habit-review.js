@@ -4,16 +4,18 @@
 const X=window.CX,RH=window.CortexReview?.habit,RM=window.CortexReview?.music;if(!X||!RH||!RM)return;
 const reviewFor=project=>project==='MUSIC'?RM:RH;
 const R={sync:()=>RH.sync(),add:n=>reviewFor(n.project).add(n),list:()=>reviewFor(projectOf(selected)).list(),audio:n=>reviewFor(projectOf(selected)).audio(n)};
-const musicRoute=()=>/^#revisione\/MUSIC(?:\/(?:corso|landing))?\/?$/.test(location.hash);
+const musicRoute=()=>/^#revisione\/MUSIC(?:\/(?:corso|landing|mockup))?\/?$/.test(location.hash);
 const route=()=>musicRoute()||/^#revisione\/HAB(?:\/(?:app|landing|fable|x1|x1-arte))?\/?$/.test(location.hash);
-const projectOf=build=>build===music?'MUSIC':'HAB';
-const address=build=>build===music?'#revisione/MUSIC/corso':'#revisione/HAB/'+build.path;
+const isMusic=build=>build===music||build===musicR1;
+const projectOf=build=>isMusic(build)?'MUSIC':'HAB';
+const address=build=>'#revisione/'+projectOf(build)+'/'+build.path;
 const pv={release:'HAB-PV3-CORTEX-01',version:'PV3',row:'HAB',label:'PV3 · app completa',path:'app',sha:'3ccb9bed13d922183df7cf88d06c161b69bc3530567f5194af730ddbaa7d5be7'};
 const fable={release:'HAB-FABLE-20261215',version:'Fable-20261215',row:'HAB-FABLE',label:'Fable · 15 dic · mockup',path:'fable',sha:'54ed4b1f2b331651dd012ee7c06b8085251881ec2a9103854ac0f37a317b903d'};
 const x1={release:'HAB-PV3-X1-C1',version:'X1-C1',row:'HAB-X1',label:'X1 · 18 dic · candidata privata',path:'x1',sha:'73a349847890610936250dc765cea7a151e95b7ce2ec2f9cf91b0ba81e2bc1dc'};
 const art={release:'HAB-PV3-X1-ARTE-01',version:'X1-ARTE-01',row:'HAB-X1-ARTE',label:'X1 · immagini · candidata privata',path:'x1-arte',sha:'02ac907c8b5d8b127c4020c4a93fcf556516c4f6daf0c996c442d0e68042ccdd'};
 const music={release:'DSO-G1-C1',version:'C1',row:'MUSIC',label:'C1 · candidata privata',path:'corso',sha:'44ba095a13fc4a1029215f8249b2d94904ededc87ecf8cf748867276a47cf227'};
-const edition=()=>{if(musicRoute())return music;const h=location.hash.replace(/\/$/,'');return h.endsWith('/fable')?fable:h.endsWith('/app')?pv:h.endsWith('/x1')?x1:art;};
+const musicR1={release:'DSO-R1-MOCKUP',version:'R1',row:'MUSIC-R1',label:'R1 · Mockup da approvare',path:'mockup',sha:'bdad161f00eee943cb675fbb147bebebdf2568edf0ca278642f83e5e2ff44a6c'};
+const edition=()=>{if(musicRoute())return location.hash.replace(/\/$/,'').endsWith('/mockup')?musicR1:music;const h=location.hash.replace(/\/$/,'');return h.endsWith('/fable')?fable:h.endsWith('/app')?pv:h.endsWith('/x1')?x1:art;};
 let selected, fableTarget=null;
 const fNames={promessa:'01 · Promessa', 'come-funziona':'02 · Come funziona',prova:'03 · Prova il timbro',nome:'04 · Nome',abitudine:'05 · Prima abitudine',piano:'06 · Piano e frequenza',oggi:'07 · Abitudini / Oggi',calendario:'08 · Calendario'};
 const ID=/^[A-Za-z0-9_-]{1,140}$/;
@@ -65,7 +67,7 @@ function mount(){
  frame=el('frame'); frame.addEventListener('load',tick);
  el('edition').onchange=()=>{
   if(take||pending||recovery||loadState==='loading'){el('edition').value=selected.path;return;}
-  location.hash='#revisione/HAB/'+el('edition').value;
+  location.hash='#revisione/'+projectOf(selected)+'/'+el('edition').value;
  };
  window.addEventListener('message',ev=>{
   if(source?.edition!==fable || ev.source!==frame.contentWindow || ev.origin!=='null' || ev.data?.type!=='cortex-hab-fable-screen')return;
@@ -201,13 +203,23 @@ async function loadFable(id){
  return new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).text();
 }
 function resetEdition(next){
- selected=next;const m=next===music;const title=m?'Dallo spartito all’orecchio':'Habitnik';root.classList.toggle('cxh-music',m);root.setAttribute('aria-label','Revisione · '+title);
+ selected=next;const m=isMusic(next);const title=m?'Dallo spartito all’orecchio':'Habitnik';root.classList.toggle('cxh-music',m);root.setAttribute('aria-label','Revisione · '+title);
  el('back').href=m?'#revisione':'#p-HAB';el('back').textContent=m?'← Revisione':'← Progetto Habitnik';
- root.querySelector('.cxl-toplabel').textContent=title;frame.title=m?title+' · C1':'Habitnik · vista smartphone';
- el('edition').hidden=m;el('edition').value=next.path;root.querySelector('.cxh-size').hidden=m;fableTarget=null;source=null;sourceURL=null;current=null;notes=[];notesEpoch++;failed=0;loadState='';
+ root.querySelector('.cxl-toplabel').textContent=title;frame.title=m?title+' · '+next.version:'Habitnik · vista smartphone';
+ const ed=el('edition');ed.setAttribute('aria-label',m?'Versione del corso':'Versione Habitnik');ed.replaceChildren(...(m?[musicR1,music]:[art,x1,fable,pv]).map(b=>new Option(b.label,b.path)));ed.hidden=false;ed.value=next.path;root.querySelector('.cxh-size').hidden=m;fableTarget=null;source=null;sourceURL=null;current=null;notes=[];notesEpoch++;failed=0;loadState='';
  if(el('dialog').open)el('dialog').close();
  frame.removeAttribute('srcdoc');frame.removeAttribute('src');destroyBundle();el('text').value='';
  set('comments','Commenti');say('');tick();
+}
+async function loadMusicR1(id){
+ const b=await X.call('Google Drive','get_media',{fileId:id},{cache:false});
+ if(b.size<1000||b.size>150000)throw Error('Dimensione del mockup non valida.');
+ const bytes=await b.arrayBuffer();
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
+ if(hash!==musicR1.sha)throw Error('Il mockup non coincide con la copia verificata.');
+ const html=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+ const csp="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'";
+ return makeURL(html.replace(/<html lang="it">/,'<html lang="it"><head><meta http-equiv="Content-Security-Policy" content="'+csp+'">'),'text/html;charset=utf-8');
 }
 async function openCourse(force=false){
  if(!route()||loadState==='loading'||sourceURL&&!force)return;
@@ -222,7 +234,7 @@ async function openCourse(force=false){
   const build=selected;const a=rows.filter(v=>v.Progetto===build.row);
   const v=a[0];
   if(a.length!==1||!v||v.Edizione!==build.release||!ID.test(v.Indice_Drive)||!ID.test(v.Cartella_audio))throw new Error('La revisione dell’app non è ancora configurata.');
-  const payload=await (build===fable?loadFable(v.Indice_Drive):loadHabitnik(v.Indice_Drive,(n,t,k)=>opening('Carico '+k+': '+n+'/'+t+' parti…'),build));
+  const payload=await (build===fable?loadFable(v.Indice_Drive):build===musicR1?loadMusicR1(v.Indice_Drive):loadHabitnik(v.Indice_Drive,(n,t,k)=>opening('Carico '+k+': '+n+'/'+t+' parti…'),build));
   if(!route()||edition()!==build){destroyBundle();sourceURL=null;loadState='';after();return;}
   source={audioFolder:v.Cartella_audio,edition:build};
   if(build===fable){
@@ -242,6 +254,7 @@ function target(){
  try{
   if(!source||!sourceURL)return null;
   if(source.edition===fable)return fableTarget;
+  if(source.edition===musicR1){const doc=frame.contentDocument;const label=doc?.querySelector('main h1')?.textContent?.trim().slice(0,120), phase=doc?.querySelector('main .eyebrow')?.textContent?.trim();if(!label||!phase)return null;const p=(phase+'-'+label).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,78);return {path:p,step:p,page:null,view:'',label:phase+' · '+label};}
   if(source.edition===music){const w=frame.contentWindow;const title=w.document.querySelector('main h1, h1')?.textContent?.trim().slice(0,120);if(!title)return null;const p=(w.location.hash.slice(1)||'home');return {path:p,step:p.replace(/[^a-zA-Z0-9_-]/g,'-').slice(0,80),page:null,view:'',label:title};}
   const w=frame.contentWindow,a=w.HabitnikApp;
   if(!a)return null;

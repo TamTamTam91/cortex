@@ -86,9 +86,10 @@ function parse(raw){
 async function readIndex(){index=(await X.readTab('REVISIONI_INDICE',true)).filter(x=>iv.test(x.Progetto)&&iv.test(x.Indice_Drive)&&iv.test(x.Cartella_audio));}
 const isLeanCourse=()=>/^#revisione\/LL(?:\/(?:corso|landing))?\/?$/.test(location.hash);
 const isHabitApp=()=>/^#revisione\/HAB(?:\/(?:app|landing|fable|x1|x1-arte))?\/?$/.test(location.hash);
-const isMusicReview=()=>/^#revisione\/MUSIC(?:\/(?:corso|landing))?\/?$/.test(location.hash);
+const isMusicReview=()=>/^#revisione\/MUSIC(?:\/(?:corso|landing|mockup))?\/?$/.test(location.hash);
 const isWorkspaceReview=()=>isLeanCourse()||isHabitApp()||isMusicReview();
-const projectReview=p=>url(p,p==='LL'||p==='MUSIC'?'corso':p==='HAB'?'x1-arte':'landing');
+const projectReview=p=>p==='MUSIC-R1'?url('MUSIC','mockup'):url(p,p==='LL'||p==='MUSIC'?'corso':p==='HAB'?'x1-arte':'landing');
+function deliveryLink(row){const href=safe(row?.Consegna_privata||'');if(!href||!['claude.ai'].includes(new URL(href).hostname)||!new URL(href).pathname.startsWith('/artifact/'))return '';return '<a class="card" href="'+e(href)+'" target="_blank" rel="noopener noreferrer"><b>'+e(row.Titolo_consegna||'Consegna privata')+'</b><span>'+e(row.Nota_consegna||'Apri nella fonte privata')+'</span></a>';}
 async function select(force=false){
  if(isWorkspaceReview())return;
  if(!reviewing()||(take&&onTakeCard()))return;
@@ -268,7 +269,7 @@ function view(){
  const waiting=queue.filter(n=>n.status!=='sent').length;
  const head='<div class="cxr-top"><a href="'+url('')+'">Tutti i progetti</a><a href="'+(pid?'#p-'+e(pid)+'/materiali':'#oggi')+'">'+(pid?'Materiali e approvazioni':'Oggi')+'</a></div><h1>Revisione</h1>';
  const info='<div class="cxr-status" role="status">'+(msg?'<p>'+e(msg)+'</p>':'')+(busy?'<p>'+e(busy)+'</p>':'')+(waiting?'<p>'+waiting+(waiting===1?' nota conservata':' note conservate')+' su questo dispositivo, da inviare.</p>':'')+'</div>';
- if(!pid)return '<div class="cxr">'+head+info+'<p class="sub">Confronta le versioni e lascia un commento sul punto che stai guardando.</p><div class="cxr-grid">'+index.filter(p=>!['HAB-FABLE','HAB-X1','HAB-X1-ARTE','LL-C1'].includes(p.Progetto)).map(p=>'<a class="card" href="'+projectReview(p.Progetto)+'"><b>'+e(p.Titolo||p.Progetto)+'</b><span>'+e(p.offline?'Salvato su questo dispositivo':'Apri revisione')+'</span></a>').join('')+'</div>'+(checking?'<p>Controllo l’indice…</p>':'')+'</div>';
+ if(!pid)return '<div class="cxr">'+head+info+'<p class="sub">Confronta le versioni e lascia un commento sul punto che stai guardando.</p><div class="cxr-grid">'+index.filter(p=>!['HAB-FABLE','HAB-X1','HAB-X1-ARTE','LL-C1'].includes(p.Progetto)).map(p=>'<a class="card" href="'+projectReview(p.Progetto)+'"><b>'+e(p.Titolo||p.Progetto)+'</b><span>'+e(p.offline?'Salvato su questo dispositivo':'Apri revisione')+'</span></a>').join('')+index.map(deliveryLink).join('')+'</div>'+(checking?'<p>Controllo l’indice…</p>':'')+'</div>';
  if(!archive)return '<div class="cxr">'+head+info+(checking?'<p>Controllo l’indice…</p>':'')+bt('refresh','Riprova')+'</div>';
  const cats='<nav class="cxr-tools" aria-label="Tipo di materiale">'+views.map(([k,label])=>'<a class="btn" '+(cat===k?'aria-current="page"':'')+' href="'+url(pid,k)+'">'+label+'</a>').join('')+'</nav>';
  const selected=cat==='social'&&xid==='reel'?'reel':cat==='social'?'post':cat==='other'?'other':'landing';
@@ -286,7 +287,7 @@ function view(){
    +(thumb?'<div class="cxr-tile-image"><img loading="lazy" decoding="async" src="'+thumb+'" alt=""></div>':'')
    +'<div class="cxr-tile-label"><b>'+e(i.title)+'</b><span class="sub">'+i.versions.length+' versioni · '+e(v?.label||i.latest)+'</span>'+(noted?commentedFlag():historic?commentedFlag('Commentato nello storico'):'')+'<span class="cxr-open">Apri storico ›</span></div></a>';
  }).join('');
- return '<div class="cxr">'+head+controls+info+cats+formatNav+'<div class="cxr-grid cxr-gallery">'+(list||'<p class="sub">Nessun contenuto di questo tipo nell’indice.</p>')+'</div></div>';
+ return '<div class="cxr">'+head+controls+info+deliveryLink(index.find(r=>r.Progetto===pid))+cats+formatNav+'<div class="cxr-grid cxr-gallery">'+(list||'<p class="sub">Nessun contenuto di questo tipo nell’indice.</p>')+'</div></div>';
 }
 let rendering=false;
 function rerender(whileTaking=false){
