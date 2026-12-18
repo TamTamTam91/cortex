@@ -59,9 +59,9 @@ function parse(raw){
 }
 async function readIndex(){index=(await X.readTab('REVISIONI_INDICE',true)).filter(x=>iv.test(x.Progetto)&&iv.test(x.Indice_Drive)&&iv.test(x.Cartella_audio));}
 const isLeanCourse=()=>/^#revisione\/LL(?:\/(?:corso|landing))?\/?$/.test(location.hash);
-const isHabitApp=()=>/^#revisione\/HAB(?:\/(?:app|landing))?\/?$/.test(location.hash);
+const isHabitApp=()=>/^#revisione\/HAB(?:\/(?:app|landing|fable))?\/?$/.test(location.hash);
 const isWorkspaceReview=()=>isLeanCourse()||isHabitApp();
-const projectReview=p=>url(p,p==='LL'?'corso':p==='HAB'?'app':'landing');
+const projectReview=p=>url(p,p==='LL'?'corso':p==='HAB'?'fable':'landing');
 async function select(force=false){
  if(isWorkspaceReview())return;
  if(!reviewing()||(take&&onTakeCard()))return;
@@ -213,7 +213,7 @@ function view(){
  const waiting=queue.filter(n=>n.status!=='sent').length;
  const head='<div class="cxr-top"><a href="'+url('')+'">Tutti i progetti</a><a href="'+(pid?'#p-'+e(pid)+'/materiali':'#oggi')+'">'+(pid?'Materiali e approvazioni':'Oggi')+'</a></div><h1>Revisione</h1>';
  const info='<div class="cxr-status" role="status">'+(msg?'<p>'+e(msg)+'</p>':'')+(busy?'<p>'+e(busy)+'</p>':'')+(waiting?'<p>'+waiting+(waiting===1?' nota conservata':' note conservate')+' su questo dispositivo, da inviare.</p>':'')+'</div>';
- if(!pid)return '<div class="cxr">'+head+info+'<p class="sub">Confronta le versioni e lascia un commento sul punto che stai guardando.</p><div class="cxr-grid">'+index.map(p=>'<a class="card" href="'+projectReview(p.Progetto)+'"><b>'+e(p.Titolo||p.Progetto)+'</b><span>'+e(p.offline?'Salvato su questo dispositivo':'Apri revisione')+'</span></a>').join('')+'</div>'+(checking?'<p>Controllo l’indice…</p>':'')+'</div>';
+ if(!pid)return '<div class="cxr">'+head+info+'<p class="sub">Confronta le versioni e lascia un commento sul punto che stai guardando.</p><div class="cxr-grid">'+index.filter(p=>p.Progetto!=='HAB-FABLE').map(p=>'<a class="card" href="'+projectReview(p.Progetto)+'"><b>'+e(p.Titolo||p.Progetto)+'</b><span>'+e(p.offline?'Salvato su questo dispositivo':'Apri revisione')+'</span></a>').join('')+'</div>'+(checking?'<p>Controllo l’indice…</p>':'')+'</div>';
  if(!archive)return '<div class="cxr">'+head+info+(checking?'<p>Controllo l’indice…</p>':'')+bt('refresh','Riprova')+'</div>';
  const cats='<nav class="cxr-tools" aria-label="Tipo di materiale">'+views.map(([k,label])=>'<a class="btn" '+(cat===k?'aria-current="page"':'')+' href="'+url(pid,k)+'">'+label+'</a>').join('')+'</nav>';
  const selected=cat==='social'&&xid==='reel'?'reel':cat==='social'?'post':cat==='other'?'other':'landing';

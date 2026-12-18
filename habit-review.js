@@ -2,8 +2,13 @@
 (()=>{
 'use strict';
 const X=window.CX,R=window.CortexReview?.habit;if(!X||!R)return;
-const route=()=>/^#revisione\/HAB(?:\/(?:app|landing))?\/?$/.test(location.hash);
-const RELEASE='HAB-PV3-CORTEX-01', VERSION='PV3', PROJECT='HAB';
+const route=()=>/^#revisione\/HAB(?:\/(?:app|landing|fable))?\/?$/.test(location.hash);
+const PROJECT='HAB';
+const pv={release:'HAB-PV3-CORTEX-01',version:'PV3',row:'HAB',label:'PV3 · app completa',path:'app'};
+const fable={release:'HAB-FABLE-20261215',version:'Fable-20261215',row:'HAB-FABLE',label:'Fable · 15 dic · mockup',path:'fable',sha:'54ed4b1f2b331651dd012ee7c06b8085251881ec2a9103854ac0f37a317b903d'};
+const edition=()=>location.hash.replace(/\/$/,'').endsWith('/fable')?fable:pv;
+let selected, fableTarget=null;
+const fNames={promessa:'01 · Promessa', 'come-funziona':'02 · Come funziona',prova:'03 · Prova il timbro',nome:'04 · Nome',abitudine:'05 · Prima abitudine',piano:'06 · Piano e frequenza',oggi:'07 · Abitudini / Oggi',calendario:'08 · Calendario'};
 const SHA='3ccb9bed13d922183df7cf88d06c161b69bc3530567f5194af730ddbaa7d5be7';
 const ID=/^[A-Za-z0-9_-]{1,140}$/;
 const VOICE_SECS=600, VOICE_BYTES=3700000;
@@ -21,7 +26,8 @@ function mount(){
  root=document.createElement('section');root.className='cxl cxh';root.hidden=true;root.id='cxh-workspace';root.setAttribute('aria-label','Revisione dell’app Habitnik');
  root.innerHTML=`
  <div class="cxl-controls" aria-label="Comandi della revisione">
-  <a class="btn" id="cxh-back" href="#p-HAB">← Progetto Habitnik</a><strong class="cxl-toplabel">Habitnik · PV3</strong>
+  <a class="btn" id="cxh-back" href="#p-HAB">← Progetto Habitnik</a><strong class="cxl-toplabel">Habitnik</strong>
+  <select id="cxh-edition" aria-label="Versione Habitnik"><option value="fable">Fable · 15 dic · mockup</option><option value="app">PV3 · app completa</option></select>
   <select id="cxh-mode" aria-label="Modalità vocale"><option value="pin">Questa pagina</option><option value="track">Segui il percorso</option></select>
   <button class="btn" id="cxh-record" type="button" disabled>🎙 Registra</button>
   <button class="btn" id="cxh-mark" type="button" hidden>Segna punto</button>
@@ -51,6 +57,18 @@ function mount(){
  </dialog>`;
  document.getElementById('view').after(root);
  frame=el('frame'); frame.addEventListener('load',tick);
+ el('edition').onchange=()=>{
+  if(take||pending||recovery||loadState==='loading'){el('edition').value=selected.path;return;}
+  location.hash='#revisione/HAB/'+el('edition').value;
+ };
+ window.addEventListener('message',ev=>{
+  if(source?.edition!==fable || ev.source!==frame.contentWindow || ev.origin!=='null' || ev.data?.type!=='cortex-hab-fable-screen')return;
+  const step=typeof ev.data.screen==='string'?ev.data.screen.slice(2):'';
+  if(!Object.hasOwn(fNames,step))return;
+  const view=ev.data.overlay===true?'pannello':'';
+  fableTarget={path:'/fable/'+step,step:'fable-'+step,page:null,view,label:fNames[step]+(view?' · Pannello':'')};
+  tick();
+ });
  el('size').onchange=()=>root.style.setProperty('--cxh-width',el('size').value+'px');
  el('record').onclick=()=>recovery?saveTake(recovery):take?stop():start();
  el('mark').onclick=()=>{const t=target();if(t&&take){mark(t,'punto');say('Punto segnato: '+t.label);}};
@@ -131,7 +149,7 @@ async function loadHabitnik(indexId,onProgress){
  const indexBytes=await index.arrayBuffer();
  if(await hash(indexBytes)!==SHA)throw Error('Indice della prova non verificato.');
  const m=JSON.parse(new TextDecoder().decode(indexBytes));
- if(m.project!==PROJECT||m.release!==RELEASE||m.parts?.length!==7||typeof DecompressionStream!=='function')throw Error('Versione o formato della prova non compatibile.');
+ if(m.project!==PROJECT||m.release!==pv.release||m.parts?.length!==7||typeof DecompressionStream!=='function')throw Error('Versione o formato della prova non compatibile.');
  const data=[];let done=0;
  for(let start=0;start<m.parts.length;start+=3){
   const batch=await Promise.all(m.parts.slice(start,start+3).map(async p=>{
@@ -154,6 +172,20 @@ async function loadHabitnik(indexId,onProgress){
  return makeURL(markup,'text/html;charset=utf-8');
 }
 
+async function loadFable(id){
+ const b=await X.call('Google Drive','get_media',{fileId:id},{cache:false});
+ if(b.size<100000||b.size>3500000)throw Error('Dimensione del mockup non valida.');
+ const bytes=await b.arrayBuffer();
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+ if(hash!==fable.sha)throw Error('Il mockup non coincide con la copia verificata.');
+ return new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).text();
+}
+function resetEdition(next){
+ selected=next;el('edition').value=next.path;fableTarget=null;source=null;sourceURL=null;current=null;notes=[];notesEpoch++;failed=0;loadState='';
+ if(el('dialog').open)el('dialog').close();
+ frame.removeAttribute('srcdoc');frame.removeAttribute('src');destroyBundle();el('text').value='';
+ set('comments','Commenti');say('');tick();
+}
 async function openCourse(force=false){
  if(!route()||loadState==='loading'||sourceURL&&!force)return;
  if(!online()){
@@ -164,14 +196,19 @@ async function openCourse(force=false){
  loadState='loading';opening('Apro la copia privata dell’app…');set('location','Carico l’anteprima…');
  try{
   const rows=await X.readTab('REVISIONI_INDICE',true);
-  const a=rows.filter(v=>v.Progetto===PROJECT);
+  const build=selected;const a=rows.filter(v=>v.Progetto===build.row);
   const v=a[0];
-  if(a.length!==1||!v||v.Edizione!==RELEASE||!ID.test(v.Indice_Drive)||!ID.test(v.Cartella_audio))throw new Error('La revisione dell’app non è ancora configurata.');
-  sourceURL=await loadHabitnik(v.Indice_Drive,(n,t)=>opening('Carico l’anteprima privata: '+n+'/'+t+' parti…'));
-  if(!route()){destroyBundle();sourceURL=null;loadState='';return;}
-  source={audioFolder:v.Cartella_audio};
-  frame.src=sourceURL;frame.hidden=false;el('opening').hidden=true;loadState='loaded';
-  say('Puoi navigare e registrare senza interrompere il vocale.');
+  if(a.length!==1||!v||v.Edizione!==build.release||!ID.test(v.Indice_Drive)||!ID.test(v.Cartella_audio))throw new Error('La revisione dell’app non è ancora configurata.');
+  const payload=await (build===fable?loadFable(v.Indice_Drive):loadHabitnik(v.Indice_Drive,(n,t)=>opening('Carico l’anteprima privata: '+n+'/'+t+' parti…')));
+  if(!route()||edition()!==build){destroyBundle();sourceURL=null;loadState='';after();return;}
+  source={audioFolder:v.Cartella_audio,edition:build};
+  if(build===fable){
+   frame.setAttribute('sandbox','allow-scripts');sourceURL='srcdoc';frame.srcdoc=payload;
+  }else{
+   frame.setAttribute('sandbox','allow-scripts allow-same-origin');sourceURL=payload;frame.src=sourceURL;
+  }
+  frame.hidden=false;el('opening').hidden=true;loadState='loaded';
+  say(build===fable?'Mockup navigabile: da Primo volo a Oggi e Calendario. L’app completa è nella PV3.':'Puoi navigare e registrare senza interrompere il vocale.');
   refreshNotes();R.sync().catch(()=>{});
  }catch(err){
   loadState='error';failed=now();source=null;sourceURL=null;destroyBundle();set('location','Corso non aperto');
@@ -181,6 +218,7 @@ async function openCourse(force=false){
 function target(){
  try{
   if(!source||!sourceURL)return null;
+  if(source.edition===fable)return fableTarget;
   const w=frame.contentWindow,a=w.HabitnikApp;
   if(!a)return null;
   const modal=[...w.document.querySelectorAll('dialog[open], [role="dialog"]')].reverse().find(e=>e.getClientRects().length);
@@ -214,22 +252,23 @@ function tick(){
  el('record').disabled=!!pending||(!recovery&&(!take&&!t));
  el('comments').disabled=!t&&!notes.length;
  el('mode').disabled=!!take||!!pending||!!recovery;
+ el('edition').disabled=!!take||!!pending||!!recovery||loadState==='loading';
  if(take){
   const sec=Math.min(VOICE_SECS,Math.floor((now()-take.started)/1000));
   set('clock','REC '+clock(sec)+' / 10:00');
   if(sec>=VOICE_SECS)stop('time');
  }
 }
-function note(t,mode,references,text,audio,audioFolder){
+function note(t,mode,references,text,audio,audioFolder,build=selected){
  const tid=String(t.step||'mappa').replace(/[^A-Za-z0-9_-]/g,'-').slice(0,90)||'page';
- return {project:PROJECT,item:'HAB-'+tid+(t.view?'-'+t.view:''),title:t.label,kind:'app',release:RELEASE,version:VERSION,compare:'',part:t.page==null?'':String(t.page),size:'',second:null,audioFolder,text,audio,
+ return {project:PROJECT,item:'HAB-'+tid+(t.view?'-'+t.view:''),title:t.label,kind:'app',release:build.release,version:build.version,compare:'',part:t.page==null?'':String(t.page),size:'',second:null,audioFolder,text,audio,
   references:{schema:1,mode,target:t,points:references||[]}};
 }
 async function start(){
  if(take||pending||recovery||!source)return;
  const anchor=target();
  if(!anchor||!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){say('Microfono non disponibile qui. Puoi usare un commento scritto.');return;}
- const mode=el('mode').value,audioFolder=source.audioFolder;
+ const mode=el('mode').value,audioFolder=source.audioFolder,build=source.edition;
  pending=true;tick();say('Apro il microfono…');let stream,m;
  try{
   stream=await navigator.mediaDevices.getUserMedia({audio:true});
@@ -245,7 +284,7 @@ async function start(){
    const audio=new Blob(s.chunks,{type:m.mimeType||'audio/webm'});
    el('clock').hidden=true;el('mark').hidden=true;
    if(!audio.size){pending=false;set('record','🎙 Registra');say('Non è stato ricevuto audio. Nessun commento salvato.');tick();return;}
-   await saveTake({...note(anchor,mode,s.events,'',audio,audioFolder),stopWhy:s.stopWhy});
+   await saveTake({...note(anchor,mode,s.events,'',audio,audioFolder,build),stopWhy:s.stopWhy});
   };
   m.start(750);s.timer=setTimeout(()=>{if(take===s)stop('time');},VOICE_SECS*1000);
   el('clock').hidden=false;el('mark').hidden=false;set('record','■ Ferma e salva');
@@ -280,7 +319,7 @@ async function refreshNotes(){
  const seq=++notesEpoch;
  try{
   const result=await R.list();if(seq!==notesEpoch)return;
-  notes=result.filter(n=>n.release===RELEASE).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  notes=result.filter(n=>n.release===selected?.release).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   set('comments','Commenti'+(notes.length?' ('+notes.length+')':''));
   if(el('dialog')?.open)draw();
  }catch{/* no comments removed on transient failure */}
@@ -319,6 +358,12 @@ function after(){
   if(el('dialog').open)el('dialog').close();
   if(document.fullscreenElement===root)document.exitFullscreen().catch(()=>{});
   root.classList.remove('cxl-wide');fullLabel();return;
+ }
+ const next=edition();
+ if(selected!==next){
+  if(take||pending||recovery){location.replace('#revisione/HAB/'+selected.path);return;}
+  if(loadState==='loading')return;
+  resetEdition(next);
  }
  if(!sourceURL&&!['loading','error'].includes(loadState))openCourse();
  if(online()&&Date.now()-lastSync>15000){lastSync=Date.now();R.sync().catch(()=>{});}
