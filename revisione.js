@@ -89,14 +89,19 @@ const isHabitApp=()=>/^#revisione\/HAB(?:\/(?:app|landing|fable|x1|x1-arte))?\/?
 const isMusicReview=()=>/^#revisione\/MUSIC(?:\/(?:corso|landing|mockup))?\/?$/.test(location.hash);
 const isBalaenR6=()=>/^#revisione\/NH\/r6\/?$/.test(location.hash);
 const isWorkspaceReview=()=>isLeanCourse()||isHabitApp()||isMusicReview()||isBalaenR6();
+let reviewVersions=null;
+const cardRelease=row=>iv.test(row.Ultima_edizione||'')?row.Ultima_edizione:row.Progetto==='NH'? (iv.test(row.Pacchetto_R6||'')?'BALAEN-R6-20261218':row.Edizione):row.Progetto==='LL'?index.find(x=>x.Progetto==='LL-C1')?.Edizione||row.Edizione:row.Progetto==='HAB'?index.find(x=>x.Progetto==='HAB-X1-ARTE')?.Edizione||row.Edizione:row.Edizione;
+const priorCard=row=>row.Progetto==='MUSIC'&&index.some(x=>x.Progetto==='MUSIC-R1')||row.Progetto==='NH'&&iv.test(row.Pacchetto_R6||'');
+const topicBadge=(release,prior=false)=>prior?'<span class="cxr-commented-flag" style="color:#56565e;background:#f0f0f2">Versione precedente</span>':!release||!reviewVersions?'<span class="cxr-commented-flag" style="color:#56565e;background:#f0f0f2">Stato da verificare</span>':reviewVersions.has(release)?commentedFlag('✓ Ultima versione commentata'):'<span class="cxr-commented-flag" style="color:#734914;background:#fff2da">○ Ultima versione da commentare</span>';
+
 const projectReview=p=>p==='MUSIC-R1'?url('MUSIC','mockup'):url(p,p==='LL'||p==='MUSIC'?'corso':p==='HAB'?'x1-arte':'landing');
-function deliveryLink(row){if(row?.Progetto==='NH'&&iv.test(row.Pacchetto_R6||''))return '<a class="card" href="'+url('NH','r6')+'"><b>BALÆN R6 · Ultima consegna Claude</b><span>Apri landing, tavole e reel in Cortex</span></a>';const href=safe(row?.Consegna_privata||'');if(!href||!['claude.ai'].includes(new URL(href).hostname)||!new URL(href).pathname.startsWith('/artifact/'))return '';return '<a class="card" href="'+e(href)+'" target="_blank" rel="noopener noreferrer"><b>'+e(row.Titolo_consegna||'Consegna privata')+'</b><span>'+e(row.Nota_consegna||'Apri nella fonte privata')+'</span></a>';}
+function deliveryLink(row){if(row?.Progetto==='NH'&&iv.test(row.Pacchetto_R6||''))return '<a class="card" href="'+url('NH','r6')+'"><b>BALÆN R6 · Ultima consegna Claude</b><span>Apri landing, tavole e reel in Cortex</span>'+topicBadge(cardRelease(row))+'</a>';const href=safe(row?.Consegna_privata||'');if(!href||!['claude.ai'].includes(new URL(href).hostname)||!new URL(href).pathname.startsWith('/artifact/'))return '';return '<a class="card" href="'+e(href)+'" target="_blank" rel="noopener noreferrer"><b>'+e(row.Titolo_consegna||'Consegna privata')+'</b><span>'+e(row.Nota_consegna||'Apri nella fonte privata')+'</span></a>';}
 async function select(force=false){
  if(isWorkspaceReview())return;
  if(!reviewing()||(take&&onTakeCard()))return;
  const [_,pid]=parts(); const epoch=++request;
  if(!pid){
-  try{const local=await all('archives');if(epoch!==request)return;archive=null;own='';index=local.map(x=>({Progetto:x.data.project,Titolo:x.data.name,offline:true}));if(online())await readIndex();}catch(err){msg=String(err.message||err);}
+  try{const local=await all('archives');if(epoch!==request)return;archive=null;own='';index=local.map(x=>({Progetto:x.data.project,Titolo:x.data.name,offline:true}));reviewVersions=null;if(online()){await readIndex();try{const notes=await X.readTab('REVISIONI_NOTE',true);if(epoch!==request)return;const queued=await all('notes');if(epoch!==request)return;reviewVersions=new Set([...notes.filter(n=>n.Edizione&&(n.Testo||n.Audio_Drive)).map(n=>n.Edizione),...queued.filter(n=>n.release&&(n.text||n.audio?.size||n.cloud)).map(n=>n.release)]);}catch{/* missing status is not a negative result */}}}catch(err){msg=String(err.message||err);}
   rerender();return;
  }
  if(!iv.test(pid)){msg='Progetto non valido.';rerender();return;}
@@ -270,7 +275,7 @@ function view(){
  const waiting=queue.filter(n=>n.status!=='sent').length;
  const head='<div class="cxr-top"><a href="'+url('')+'">Tutti i progetti</a><a href="'+(pid?'#p-'+e(pid)+'/materiali':'#oggi')+'">'+(pid?'Materiali e approvazioni':'Oggi')+'</a></div><h1>Revisione</h1>';
  const info='<div class="cxr-status" role="status">'+(msg?'<p>'+e(msg)+'</p>':'')+(busy?'<p>'+e(busy)+'</p>':'')+(waiting?'<p>'+waiting+(waiting===1?' nota conservata':' note conservate')+' su questo dispositivo, da inviare.</p>':'')+'</div>';
- if(!pid)return '<div class="cxr">'+head+info+'<p class="sub">Confronta le versioni e lascia un commento sul punto che stai guardando.</p><div class="cxr-grid">'+index.filter(p=>!['HAB-FABLE','HAB-X1','HAB-X1-ARTE','LL-C1'].includes(p.Progetto)).map(p=>'<a class="card" href="'+projectReview(p.Progetto)+'"><b>'+e(p.Titolo||p.Progetto)+'</b><span>'+e(p.offline?'Salvato su questo dispositivo':'Apri revisione')+'</span></a>').join('')+index.map(deliveryLink).join('')+'</div>'+(checking?'<p>Controllo l’indice…</p>':'')+'</div>';
+ if(!pid)return '<div class="cxr">'+head+info+'<p class="sub">Confronta le versioni e lascia un commento sul punto che stai guardando.</p><div class="cxr-grid">'+index.filter(p=>!['HAB-FABLE','HAB-X1','HAB-X1-ARTE','LL-C1'].includes(p.Progetto)).map(p=>'<a class="card" href="'+projectReview(p.Progetto)+'"><b>'+e(p.Titolo||p.Progetto)+'</b><span>'+e(p.offline?'Salvato su questo dispositivo':'Apri revisione')+'</span>'+topicBadge(cardRelease(p),priorCard(p))+'</a>').join('')+index.map(deliveryLink).join('')+'</div>'+(checking?'<p>Controllo l’indice…</p>':'')+'</div>';
  if(!archive)return '<div class="cxr">'+head+info+(checking?'<p>Controllo l’indice…</p>':'')+bt('refresh','Riprova')+'</div>';
  const cats='<nav class="cxr-tools" aria-label="Tipo di materiale">'+views.map(([k,label])=>'<a class="btn" '+(cat===k?'aria-current="page"':'')+' href="'+url(pid,k)+'">'+label+'</a>').join('')+'</nav>';
  const selected=cat==='social'&&xid==='reel'?'reel':cat==='social'?'post':cat==='other'?'other':'landing';
@@ -356,7 +361,7 @@ async function syncInner(){
     n.cloud=file.id;if(!iv.test(n.cloud))throw new Error('Il vocale non è ancora confermato.');await save('notes',n.id,n);
    }
    const row=[n.id,n.project,n.item,n.title,n.kind,n.release,n.version,n.compare,n.part,n.size,n.second??'',n.date,n.text,n.cloud||'',n.audio?'vocale':'testo','NUOVA'];
-   if((['LL','HAB','MUSIC'].includes(n.project))&&n.references)row.push(JSON.stringify(n.references));
+   if((['LL','HAB','MUSIC'].includes(n.project)||n.kind==='r6')&&n.references)row.push(JSON.stringify(n.references));
    await X.call('Google Sheets','append_raw',{spreadsheetId:X.SHEET,range:'REVISIONI_NOTE!A:'+(row.length===17?'Q':'P'),values:[row]},{cache:false});
    existing.add(n.id);
   }
@@ -623,7 +628,7 @@ const privateReview=(project,kind)=>({
  async audio(n){if(n.audio)return n.audio;if(n.cloud&&iv.test(n.cloud))return media(n.cloud,false,project);throw new Error('Audio non disponibile.');},
  sync
 });
-const lean=privateReview('LL','course'),habit=privateReview('HAB','app'),music=privateReview('MUSIC','app');
-window.CortexReview={view,after,lean,habit,music,recording:()=>!!take||pending,init:()=>{if(reviewing())routeUpdate();}};
+const lean=privateReview('LL','course'),habit=privateReview('HAB','app'),music=privateReview('MUSIC','app'),balaenR6=privateReview('NH','r6');
+window.CortexReview={view,after,lean,habit,music,balaenR6,recording:()=>!!take||pending,init:()=>{if(reviewing())routeUpdate();}};
 window.CortexReview.init();
 })();
