@@ -59,9 +59,11 @@ function parse(raw){
 }
 async function readIndex(){index=(await X.readTab('REVISIONI_INDICE',true)).filter(x=>iv.test(x.Progetto)&&iv.test(x.Indice_Drive)&&iv.test(x.Cartella_audio));}
 const isLeanCourse=()=>/^#revisione\/LL(?:\/(?:corso|landing))?\/?$/.test(location.hash);
-const projectReview=p=>url(p,p==='LL'?'corso':'landing');
+const isHabitApp=()=>/^#revisione\/HAB(?:\/(?:app|landing))?\/?$/.test(location.hash);
+const isWorkspaceReview=()=>isLeanCourse()||isHabitApp();
+const projectReview=p=>url(p,p==='LL'?'corso':p==='HAB'?'app':'landing');
 async function select(force=false){
- if(isLeanCourse())return;
+ if(isWorkspaceReview())return;
  if(!reviewing()||(take&&onTakeCard()))return;
  const [_,pid]=parts(); const epoch=++request;
  if(!pid){
@@ -206,7 +208,7 @@ function detailView(c,controls,info){
 
 function view(){
  if(!reviewing())return '';
- if(isLeanCourse()&&window.CortexLeanReview)return '';
+ if(isWorkspaceReview())return '';
  const [_,pid,kind,xid]=parts(), cat=kind||'landing', c=current();
  const waiting=queue.filter(n=>n.status!=='sent').length;
  const head='<div class="cxr-top"><a href="'+url('')+'">Tutti i progetti</a><a href="'+(pid?'#p-'+e(pid)+'/materiali':'#oggi')+'">'+(pid?'Materiali e approvazioni':'Oggi')+'</a></div><h1>Revisione</h1>';
@@ -296,15 +298,15 @@ async function syncInner(){
     n.cloud=file.id;if(!iv.test(n.cloud))throw new Error('Il vocale non è ancora confermato.');await save('notes',n.id,n);
    }
    const row=[n.id,n.project,n.item,n.title,n.kind,n.release,n.version,n.compare,n.part,n.size,n.second??'',n.date,n.text,n.cloud||'',n.audio?'vocale':'testo','NUOVA'];
-   if(n.project==='LL'&&n.references)row.push(JSON.stringify(n.references));
+   if((n.project==='LL'||n.project==='HAB')&&n.references)row.push(JSON.stringify(n.references));
    await X.call('Google Sheets','append_raw',{spreadsheetId:X.SHEET,range:'REVISIONI_NOTE!A:'+(row.length===17?'Q':'P'),values:[row]},{cache:false});
    existing.add(n.id);
   }
   await save('notes',n.id,{...n,status:'sent',audio:null});
  }
- msg='Note sincronizzate.';if(!isLeanCourse())await readNotes();
+ msg='Note sincronizzate.';if(!isWorkspaceReview())await readNotes();
  }catch(err){msg='Le note restano sul dispositivo: sincronizzazione non conclusa. Riprova dopo l’accesso a Google.';}
- finally{syncBusy=false;queue=(await all('notes')).filter(n=>n.project===own);if(isLeanCourse())window.dispatchEvent(new Event('cortex:lean-notes'));else rerender();}
+ finally{syncBusy=false;queue=(await all('notes')).filter(n=>n.project===own);if(isWorkspaceReview())window.dispatchEvent(new Event(isHabitApp()?'cortex:habit-notes':'cortex:lean-notes'));else rerender();}
 }
 async function sync(){return navigator.locks?navigator.locks.request('cortex-review-sync',{ifAvailable:true},lock=>lock?syncInner():null):syncInner();}
 async function record(){
@@ -492,10 +494,10 @@ window.addEventListener('online',()=>{if(reviewing()){
 }});
 window.addEventListener('offline',()=>{if(reviewing()){stale=true;rerender();}});
 let last=0;
-function after(){if(isLeanCourse()){window.CortexLeanReview?.after();return;}if(!reviewing())return;if(online()&&Date.now()-last>1000&&(!index.length||stale)){last=Date.now();if(!checking)select(true).catch(()=>{});} }
-const lean={
+function after(){if(isHabitApp()){window.CortexHabitReview?.after();return;}if(isLeanCourse()){window.CortexLeanReview?.after();return;}if(!reviewing())return;if(online()&&Date.now()-last>1000&&(!index.length||stale)){last=Date.now();if(!checking)select(true).catch(()=>{});} }
+const privateReview=(project,kind)=>({
  async add(n){
-  if(n.project!=='LL'||n.kind!=='course'||!iv.test(n.audioFolder)||!iv.test(n.release)||!iv.test(n.item)||!n.text?.trim()&&!n.audio?.size)throw new Error('Riferimento alla lezione non valido.');
+  if(n.project!==project||n.kind!==kind||!iv.test(n.audioFolder)||!iv.test(n.release)||!iv.test(n.item)||!n.text?.trim()&&!n.audio?.size)throw new Error('Riferimento alla lezione non valido.');
   if(n.audio&&(!(n.audio instanceof Blob)||n.audio.size>cap))throw new Error('Vocale troppo grande.');
   const id='CXR-'+crypto.randomUUID();
   await save('notes',id,{...n,id,date:new Date().toISOString(),status:'waiting'});
@@ -503,19 +505,20 @@ const lean={
   return id;
  },
  async list(){
-  const local=(await all('notes')).filter(n=>n.project==='LL'&&n.kind==='course');
+  const local=(await all('notes')).filter(n=>n.project===project&&n.kind===kind);
   if(!online())return local;
   let rows;
-  try{rows=(await X.readTab('REVISIONI_NOTE',true)).filter(n=>n.Progetto==='LL'&&n.Tipo==='course');}catch{return local;}
+  try{rows=(await X.readTab('REVISIONI_NOTE',true)).filter(n=>n.Progetto===project&&n.Tipo===kind);}catch{return local;}
   const remote=rows.map(r=>{let references=null;try{references=JSON.parse(r.Riferimenti_percorso||'null');}catch{/* note text remains usable */}
    return {id:r.ID,release:r.Edizione,item:r.Materiale,part:r.Tavola,title:r.Titolo,date:r.Creato_il,text:r.Testo,cloud:r.Audio_Drive,status:'sent',references};
   });
   const result=new Map(local.map(n=>[n.id,n]));for(const n of remote)if(!result.has(n.id))result.set(n.id,n);
   return [...result.values()];
  },
- async audio(n){if(n.audio)return n.audio;if(n.cloud&&iv.test(n.cloud))return media(n.cloud,false,'LL');throw new Error('Audio non disponibile.');},
+ async audio(n){if(n.audio)return n.audio;if(n.cloud&&iv.test(n.cloud))return media(n.cloud,false,project);throw new Error('Audio non disponibile.');},
  sync
-};
-window.CortexReview={view,after,lean,recording:()=>!!take||pending,init:()=>{if(reviewing())routeUpdate();}};
+});
+const lean=privateReview('LL','course'),habit=privateReview('HAB','app');
+window.CortexReview={view,after,lean,habit,recording:()=>!!take||pending,init:()=>{if(reviewing())routeUpdate();}};
 window.CortexReview.init();
 })();

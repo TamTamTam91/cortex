@@ -424,9 +424,9 @@ button.dt:hover{background:var(--soft)}
 
   async function api(server, url, init) {
     const tok = token();
-    if (!tok) { if (window.CortexLeanReview?.recording()) throw new Error('Accesso scaduto. Il vocale resta sul dispositivo.'); await startAuth(false); }
+    if (!tok) { if ((window.CortexLeanReview?.recording()||window.CortexHabitReview?.recording())) throw new Error('Accesso scaduto. Il vocale resta sul dispositivo.'); await startAuth(false); }
     const res = await fetch(url, { ...(init || {}), headers: { Authorization: 'Bearer ' + tok, ...((init && init.headers) || {}) } });
-    if (res.status === 401) { ss.del(K_TOK); if (navigator.onLine && !window.CortexLeanReview?.recording()) await startAuth(false); }
+    if (res.status === 401) { ss.del(K_TOK); if (navigator.onLine && !(window.CortexLeanReview?.recording()||window.CortexHabitReview?.recording())) await startAuth(false); }
     if (!res.ok) {
       let msg = ''; try { const j = await res.json(); msg = (j.error && (j.error.message || j.error.status)) || ''; } catch (e) { msg = res.statusText; }
       const err = new Error(msg || ('HTTP ' + res.status)); err.server = server; err.status = res.status;
@@ -520,7 +520,7 @@ button.dt:hover{background:var(--soft)}
 
   /* coming back to the app after a while: renew the access quietly before it runs out */
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible' || !navigator.onLine || !token() || window.CortexReview?.recording() || window.CortexLeanReview?.recording()) return;
+    if (document.visibilityState !== 'visible' || !navigator.onLine || !token() || window.CortexReview?.recording() || (window.CortexLeanReview?.recording()||window.CortexHabitReview?.recording())) return;
     const dlg = document.getElementById('dlg');
     if (expiresIn() < 5 * 60 * 1000 && !(dlg && dlg.open)) { ss.del(K_TRY); startAuth(false); }
   });
@@ -1008,7 +1008,7 @@ function projHead(p, sub) {
     + '<header class="phead"><div class="phl"><div style="display:flex;gap:12px;align-items:center"><span class="pband" style="background:' + pcolor(id) + '"></span><h1>' + esc(p.Nome) + '</h1></div>'
     + (p.Descrizione ? '<p class="sub pdesc" style="margin:0;font-size:16px">' + esc(p.Descrizione) + '</p>' : '') + pariHtml(id) + '</div>'
     + (pins.length ? '<nav class="hpins" aria-label="Link fissati">' + pins.map((x) => '<a class="btn" href="' + esc(x.u) + '" target="_blank" rel="noopener">' + SVG(IC[x.k], 15) + '<span>' + esc(x.t) + '</span></a>').join('') + '</nav>' : '') + '</header>'
-    + '<nav class="ptabs" aria-label="Pagine del progetto">' + PSUB.map(([k, l]) => '<a href="#p-' + esc(id) + (k ? '/' + k : '') + '"' + (sub === k ? ' aria-current="page"' : '') + '>' + l + (k === '' && n ? ' <b>' + n + '</b>' : '') + '</a>').join('') + '<a href="#revisione/' + esc(id) + (id === 'LL' ? '/corso' : '/landing') + '">Revisione</a></nav>';
+    + '<nav class="ptabs" aria-label="Pagine del progetto">' + PSUB.map(([k, l]) => '<a href="#p-' + esc(id) + (k ? '/' + k : '') + '"' + (sub === k ? ' aria-current="page"' : '') + '>' + l + (k === '' && n ? ' <b>' + n + '</b>' : '') + '</a>').join('') + '<a href="#revisione/' + esc(id) + (id === 'LL' ? '/corso' : id === 'HAB' ? '/app' : '/landing') + '">Revisione</a></nav>';
 }
 
 function vCosa(p) {
@@ -1394,7 +1394,7 @@ async function boot() {
 const REREAD_MS = 5 * 60 * 1000;
 /* what materiali.js may use (it lives in its own file and only reaches the app through this) */
 window.CX = { S, T, SHEET, esc, safeUrl, call, readTab, render, toast, guard, txt, gone, today, hm, giorno, proj, pidOf, rowNow, writeRow, afterWrite, answerThing, closeDlg, errText };
-function rereadIfOld() { if (document.visibilityState === 'visible' && S.mcp && navigator.onLine && !window.CortexReview?.recording() && !window.CortexLeanReview?.recording() && !S.busy && Date.now() - (S.readMs || 0) > REREAD_MS) refresh(); }
+function rereadIfOld() { if (document.visibilityState === 'visible' && S.mcp && navigator.onLine && !window.CortexReview?.recording() && !(window.CortexLeanReview?.recording()||window.CortexHabitReview?.recording()) && !S.busy && Date.now() - (S.readMs || 0) > REREAD_MS) refresh(); }
 document.addEventListener('visibilitychange', rereadIfOld);
 window.addEventListener('pageshow', (ev) => { if (ev.persisted) rereadIfOld(); });
 boot();
@@ -1403,6 +1403,7 @@ boot();
 <script src="materiali.js" defer></script>
 <script src="revisione.js" defer></script>
 <script src="lean-review.js" defer></script>
+<script src="habit-review.js" defer></script>
 <script>if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); }); }</script>
 </body>
 </html>
