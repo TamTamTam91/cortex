@@ -132,3 +132,24 @@ body:has(.cxr) .claude-go{display:none}
 .cxr .cxr-commented-flag::before { content: '✓'; }
 .cxr .cxr-commented-history .cxr-commented-flag { background: #e9edf4; color: #3f4c64; }
 .cxr .cxr-tile:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+
+.cxr-catalog{display:grid;gap:12px}
+.cxr .cxr-catalog-project{min-width:0;display:grid;gap:10px;border:1px solid var(--line);border-radius:14px;padding:14px}
+.cxr .cxr-catalog-project h2{font-size:clamp(1.05rem,3vw,1.3rem)}
+.cxr-catalog-entry{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:11px 12px;border:1px solid var(--line);border-radius:10px}
+.cxr-catalog-entry.is-primary{border-inline-start:4px solid var(--acc);background:var(--soft)}
+.cxr-catalog-copy{display:grid;gap:5px;min-width:0}
+.cxr-catalog-meta{color:var(--muted,var(--ink));display:flex;flex-wrap:wrap;gap:4px 10px;font-size:.81rem;overflow-wrap:anywhere}
+.cxr-catalog-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px}
+.cxr-catalog-actions .btn{min-height:44px;display:inline-flex;align-items:center}
+.cxr-catalog-actions .cxr-catalog-open{font-weight:750;border-color:var(--acc)}
+.cxr-catalog-chip{font-size:.77rem;font-weight:700;line-height:1.35;padding:5px 8px;border-radius:20px;white-space:nowrap;color:#3e3d46;background:#ececf2}
+.cxr-catalog-chip.new{color:#603900;background:#ffedc8}
+.cxr-catalog-chip.notes{color:#123d60;background:#dceeff}
+.cxr-catalog-chip.done{color:#1a4935;background:#d9f2e7}
+.cxr-catalog-mark{background:none;color:var(--ink);border:0;font:inherit;font-size:.78rem;text-decoration:underline;cursor:pointer;min-height:36px}
+.cxr-catalog-links{display:flex;flex-wrap:wrap;gap:12px;padding-inline:4px}
+.cxr-catalog-links a{font-size:.87rem;text-decoration:underline;padding:4px 0}
+.cxr-catalog-history summary{cursor:pointer;padding:7px 4px;font-size:.87rem}
+.cxr-catalog-history[open]>*+*{margin-top:7px}
+@media(max-width:620px){.cxr-catalog-entry{grid-template-columns:minmax(0,1fr)}.cxr-catalog-actions{justify-content:flex-start}.cxr .cxr-catalog-project{padding:10px}}

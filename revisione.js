@@ -176,20 +176,117 @@ const isHabitApp=()=>/^#revisione\/HAB(?:\/(?:app|landing|fable|x1|x1-arte|x1-ar
 const isMusicReview=()=>/^#revisione\/MUSIC(?:\/(?:corso|landing|mockup))?\/?$/.test(location.hash);
 const isBalaenR6=()=>/^#revisione\/NH\/r6(?:-1)?\/?$/.test(location.hash);
 const isWorkspaceReview=()=>isLeanCourse()||isHabitApp()||isMusicReview()||isBalaenR6();
-let reviewVersions=null;
-const cardRelease=row=>iv.test(row.Ultima_edizione||'')?row.Ultima_edizione:row.Progetto==='NH'? (iv.test(row.Pacchetto_R61||'')?'BALAEN-R6-1-20261218':iv.test(row.Pacchetto_R6||'')?'BALAEN-R6-20261218':row.Edizione):row.Progetto==='LL'?index.find(x=>x.Progetto==='LL-C1')?.Edizione||row.Edizione:row.Progetto==='HAB'?index.find(x=>x.Progetto==='HAB-X1-ARTE-02')?.Edizione||row.Edizione:row.Edizione;
-const priorCard=row=>row.Progetto==='MUSIC'&&index.some(x=>x.Progetto==='MUSIC-R1')||row.Progetto==='NH'&&iv.test(row.Pacchetto_R6||'');
-const topicBadge=(release,prior=false)=>prior?'<span class="cxr-commented-flag" style="color:#56565e;background:#f0f0f2">Versione precedente</span>':!release||!reviewVersions?'<span class="cxr-commented-flag" style="color:#56565e;background:#f0f0f2">Stato da verificare</span>':reviewVersions.has(release)?commentedFlag('✓ Ultima versione commentata'):'<span class="cxr-commented-flag" style="color:#734914;background:#fff2da">○ Ultima versione da commentare</span>';
-
 const projectReview=p=>p==='MUSIC-R1'?url('MUSIC','mockup'):url(p,p==='LL'||p==='MUSIC'?'corso':p==='HAB'?'x1-arte-02':'landing');
 function deliveryLink(row){if(row?.Progetto==='NH'&&iv.test(row.Pacchetto_R6||''))return '<a class="card" href="'+url('NH',iv.test(row.Pacchetto_R61||'')?'r6-1':'r6')+'"><b>BALÆN · Pacchetto per Natasha</b><span>Archivio privato, separato dalla tua revisione</span></a>';const href=safe(row?.Consegna_privata||'');if(!href||!['claude.ai'].includes(new URL(href).hostname)||!new URL(href).pathname.startsWith('/artifact/'))return '';return '<a class="card" href="'+e(href)+'" target="_blank" rel="noopener noreferrer"><b>'+e(row.Titolo_consegna||'Consegna privata')+'</b><span>'+e(row.Nota_consegna||'Apri nella fonte privata')+'</span></a>';}
+
+const catalogStatusKey='cortex-review-finished-v1';
+function catalogDone(){
+ try { return new Set(JSON.parse(localStorage.getItem(catalogStatusKey)||'[]').filter(x=>typeof x==='string')); }
+ catch { return new Set(); }
+}
+const editionKey=(project,release)=>project+'/'+release;
+let catalogNotes=new Set(), catalogNotesVerified=false;
+const catalogFileDates=new Map();
+const catalogFile=(row,edition)=>edition===blockerEd?row?.Blocker_R7:row?.Indice_Drive;
+async function loadCatalogFileDates(epoch){
+ if(!online())return;
+ const ids=[...new Set(catalogProjects(index).flatMap(g=>[g.main,...g.more.filter(Boolean)]).map(it=>catalogFile(it.row,it.edition)).filter(id=>id&&iv.test(id)&&!catalogFileDates.has(id)))];
+ await Promise.allSettled(ids.map(async id=>{
+  const result=await X.call('Google Drive','get_review_file_date',{fileId:id},{cache:{staleTime:86400000,gcTime:86400000}});
+  if(timedISO.test(result?.createdTime||'')&&Number.isFinite(Date.parse(result.createdTime)))catalogFileDates.set(id,result.createdTime);
+ }));
+ if(epoch!==request||parts()[1]||!reviewing())return;
+ for(const el of document.querySelectorAll('[data-cxr-catalog-date]')){
+  const row=index.find(r=>r.Progetto===el.dataset.cxrCatalogDate);
+  if(row)el.textContent=catalogTime(row,el.dataset.edition);
+ }
+}
+const catalogVersion=(rows,id)=>rows.find(r=>r.Progetto===id);
+function catalogTime(row,release){
+ const exact=String(row?.Data_creazione_revisione||'').split('|');
+ const file=String(row?.Data_file_revisione||'').split('|');
+ const fetched=catalogFileDates.get(catalogFile(row,release));
+ for(const [entry,label] of [[exact,'Creata'],[file,'File creato']]){
+  if(entry[0]===release && /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:[\d.]+(?:Z|[+-]\d{2}:\d{2}))?$/.test(entry[1]||'') && Number.isFinite(Date.parse(entry[1])))return label+' '+human(entry[1]);
+ }
+ if(fetched)return 'File creato '+human(fetched);
+ const ymd=release?.match(/(?:^|-)(20\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])(?:-|$)/);
+ return ymd?'Data edizione: '+human(ymd.slice(1).join('-')):'Data non registrata';
+}
+function catalogProjects(rows) {
+ const row=id=>catalogVersion(rows,id), pick=(...ids)=>ids.map(row).find(Boolean);
+ const item=(r,name,route,edition,extra)=>r?{row:r,name,route,edition:edition||r.Edizione,extra}:null;
+ const h=pick('HAB-X1-ARTE-02','HAB-X1-ARTE','HAB-X1','HAB'), l=pick('LL-C1-FABLE-R1','LL-C1','LL'), n=row('NH'), m=row('MUSIC');
+ const hr={'HAB-X1-ARTE-02':'x1-arte-02','HAB-X1-ARTE':'x1-arte','HAB-X1':'x1','HAB':'app'};
+ const hName={'HAB-X1-ARTE-02':'App X1 · Arte 02','HAB-X1-ARTE':'App X1 · Arte 01','HAB-X1':'App X1 · C1','HAB':'App · Vista smartphone'};
+ const nhEdition=n?(iv.test(n.Blocker_R7||'')?blockerEd:iv.test(n.Inquadratura||'')?framingEd:iv.test(n.Primo_piano||'')?muzzleEd:iv.test(n.Collaudo_Qualita||'')?qualityEd:iv.test(n.Tipografia_landing||'')?landingTypeEd:n.Edizione):'';
+ const groups=[
+  {id:'HAB',name:'Habitnik', main:item(h,hName[h?.Progetto],url('HAB',hr[h?.Progetto]),null,'App da rivedere in formato smartphone'), more:[item(row('HAB-FABLE-B1'),'Prototipo Fable B1',url('HAB','fable-b1'),null,'Facoltativo · distinto dall’app')], archive:['HAB-X1-ARTE','HAB-X1','HAB','HAB-FABLE'].filter(x=>x!==h?.Progetto).map(id=>item(row(id),hName[id]||'Prototipo Fable · 15 dicembre',url('HAB',hr[id]||'fable')))},
+  {id:'LL',name:'Lean Up · Yellow Belt',main:item(l,'Corso · '+(l?.Progetto==='LL-C1-FABLE-R1'?'Fable R1':l?.Progetto==='LL-C1'?'C1':'V15'),url('LL','corso'),null,l?.Progetto==='LL-C1-FABLE-R1'?'12 lezioni · Per vedere le nuove immagini, apri Demo D → Dopo.':'12 lezioni'),more:[],archive:['LL-C1','LL'].filter(x=>x!==l?.Progetto).map(id=>item(row(id),id==='LL'?'Corso V15':'Corso C1',url('LL','corso'),null,'Scegli questa edizione nel selettore del corso.'))},
+  {id:'MUSIC',name:'Dallo spartito all’orecchio',main:item(m,'Corso · C1',url('MUSIC','corso'),null,'Percorso e ascolto'),more:[item(row('MUSIC-R1'),'Mockup dello spartito · R1',url('MUSIC','mockup'),null,'Facoltativo · proposta grafica')],archive:[]},
+  {id:'NH',name:'BALÆN',main:item(n,nhEdition===blockerEd?'R7 · Blocker a vista':'Revisione del progetto',url('NH','landing'),nhEdition,nhEdition===blockerEd?'Versione di lavoro · contiene elementi ancora da completare':'Landing, Instagram e reel'),more:[],links:n?[['Landing',url('NH','landing')],['Instagram e reel',url('NH','social')]]:[],archiveHtml:n?deliveryLink(n)+(iv.test(n.Pacchetto_R61||'')?'<a class="btn" href="'+url('NH','r6')+'">R6 · Consegna originale di Claude</a>':''):''}
+ ];
+ const known=/^(?:NH|LL|HAB|MUSIC)(?:-|$)/;
+ for(const r of rows.filter(x=>!known.test(x.Progetto)))groups.push({id:r.Progetto,name:r.Titolo||r.Progetto,main:item(r,r.Titolo||r.Progetto,projectReview(r.Progetto)),more:[],archive:[]});
+ return groups.filter(g=>g.main);
+}
+function catalogState(g,it,done){
+ const key=editionKey(g.id,it.edition);
+ if(it.edition&&done.has(key))return ['Revisione conclusa','done'];
+ if(it.edition&&catalogNotes.has(key))return ['Commentato','notes'];
+ return it.edition&&catalogNotesVerified&&online()?['Da rivedere','new']:['Stato non verificato','unknown'];
+}
+function catalogCard(g,it,done,opts={}){
+ const [state,style]=catalogState(g,it,done);
+ const key=editionKey(g.id,it.edition);
+ const edit=!opts.history&&it.edition&&!it.row.offline;
+ return '<div class="cxr-catalog-entry'+(opts.primary?' is-primary':'')+'"><div class="cxr-catalog-copy"><b>'+e(it.name||g.name)+'</b><p class="cxr-catalog-meta">'+(it.edition?'<span>'+e(it.edition)+'</span>':'')+'<span data-cxr-catalog-date="'+e(it.row.Progetto)+'" data-edition="'+e(it.edition||'')+'">'+e(catalogTime(it.row,it.edition))+'</span></p>'+(it.extra?'<p class="sub">'+e(it.extra)+'</p>':'')+(it.row.offline?'<p class="sub">Copia su questo dispositivo</p>':'')+'</div><div class="cxr-catalog-actions"><span class="cxr-catalog-chip '+style+'">'+state+'</span><a class="btn'+(opts.primary?' cxr-catalog-open':'')+'" href="'+it.route+'">'+(opts.primary?'Apri revisione':'Apri')+'</a>'+(edit&&['notes','done'].includes(style)?'<button type="button" class="cxr-catalog-mark" data-catalog-edition="'+e(key)+'" title="Vale solo su questo dispositivo">'+(style==='done'?'Riapri revisione':'Segna conclusa')+'</button>':'')+'</div></div>';
+}
+function catalogView(){
+ const done=catalogDone();
+ const groups=catalogProjects(index);
+ const rank=g=>({new:0,notes:1,unknown:2,done:3})[catalogState(g,g.main,done)[1]];
+ groups.sort((a,b)=>rank(a)-rank(b));
+ return '<div class="cxr-catalog"><p class="sub">Una scheda per progetto. Apri la revisione corrente o consulta le versioni precedenti.</p>'+(!catalogNotesVerified||!online()?'<p class="sub">I commenti sincronizzati non sono al momento verificabili.</p>':'')+(groups.map(g=>{
+  const others=g.more.filter(Boolean), history=(g.archive||[]).filter(Boolean);
+  return '<section class="card cxr-catalog-project" aria-labelledby="cxr-catalog-'+e(g.id)+'"><h2 id="cxr-catalog-'+e(g.id)+'">'+e(g.name)+'</h2>'+catalogCard(g,g.main,done,{primary:true})+(g.links?.length?'<nav class="cxr-catalog-links" aria-label="Sezioni di '+e(g.name)+'">'+g.links.map(([label,href])=>'<a href="'+href+'">'+e(label)+'</a>').join('')+'</nav>':'')+others.map(it=>catalogCard(g,it,done)).join('')+(history.length||g.archiveHtml?'<details class="cxr-catalog-history"><summary>Versioni precedenti e archivio</summary>'+history.map(it=>catalogCard(g,it,done,{history:true})).join('')+(g.archiveHtml||'')+'</details>':'')+'</section>';
+ }).join('')||'<p class="sub">Nessuna revisione disponibile. Se sei offline, apri Cortex online per aggiornare l’indice.</p>')+'<p class="sub">Commentato indica almeno un commento su quella versione. Le revisioni che segni concluse restano tali su questo dispositivo.</p></div>';
+}
+document.addEventListener('click',ev=>{
+ const b=ev.target.closest?.('[data-catalog-edition]');
+ if(!b||parts()[1])return;
+ const key=b.dataset.catalogEdition;
+ if(!catalogProjects(index).some(g=>[g.main,...g.more.filter(Boolean)].some(it=>it.edition&&editionKey(g.id,it.edition)===key)))return;
+ const done=catalogDone();
+ if(done.has(key))done.delete(key);else done.add(key);
+ try{localStorage.setItem(catalogStatusKey,JSON.stringify([...done]));}
+ catch{msg='Non è stato possibile salvare lo stato su questo dispositivo.';}
+ rerender();
+ document.querySelectorAll('[data-catalog-edition]').forEach(x=>{if(x.dataset.catalogEdition===key)x.focus({preventScroll:true});});
+});
+
 async function select(force=false){
  if(isWorkspaceReview())return;
  if(!reviewing()||(take&&onTakeCard()))return;
  const [_,pid]=parts(); const epoch=++request;
  if(!pid){
-  try{const local=await all('archives');if(epoch!==request)return;archive=null;own='';index=local.map(x=>({Progetto:x.data.project,Titolo:x.data.name,offline:true}));reviewVersions=null;if(online()){await readIndex();try{const notes=await X.readTab('REVISIONI_NOTE',true);if(epoch!==request)return;const queued=await all('notes');if(epoch!==request)return;reviewVersions=new Set([...notes.filter(n=>n.Edizione&&(n.Testo||n.Audio_Drive)).map(n=>n.Edizione),...queued.filter(n=>n.release&&(n.text||n.audio?.size||n.cloud)).map(n=>n.release)]);}catch{/* missing status is not a negative result */}}}catch(err){msg=String(err.message||err);}
-  rerender();return;
+  msg='';catalogNotesVerified=false;catalogNotes=new Set();
+  try{
+   const [local,queued]=await Promise.all([all('archives'),all('notes')]);if(epoch!==request)return;
+   archive=null;own='';index=local.map(x=>({Progetto:x.data.project,Titolo:x.data.name,Edizione:x.data.release,offline:true}));
+   catalogNotes=new Set(queued.filter(n=>n.project&&n.release&&(n.text?.trim()||n.audio?.size||n.cloud)).map(n=>editionKey(n.project,n.release)));
+   if(online()){
+    const results=await Promise.allSettled([X.readTab('REVISIONI_INDICE',true),X.readTab('REVISIONI_NOTE',true)]);if(epoch!==request)return;
+    const [indexes,notes]=results;
+    if(indexes.status==='fulfilled')index=indexes.value.filter(x=>iv.test(x.Progetto)&&iv.test(x.Indice_Drive)&&iv.test(x.Cartella_audio));
+    else msg='Indice online non disponibile. Mostro le eventuali copie locali.';
+    if(notes.status==='fulfilled'){
+     for(const n of notes.value)if(n.Progetto&&n.Edizione&&(String(n.Testo||'').trim()||n.Audio_Drive))catalogNotes.add(editionKey(n.Progetto,n.Edizione));
+     catalogNotesVerified=true;
+    }
+   }
+  }catch(err){msg=String(err.message||err);}
+  rerender();loadCatalogFileDates(epoch).catch(()=>{});return;
  }
  if(!iv.test(pid)){msg='Progetto non valido.';rerender();return;}
  if(own===pid&&archive&&!force&&(!online()||Date.now()-archive.checked<60000)){rerender();return;}
@@ -413,8 +510,7 @@ function view(){
  const waiting=queue.filter(n=>n.status!=='sent').length;
  const head='<div class="cxr-top"><a href="'+url('')+'">Tutti i progetti</a><a href="'+(pid?'#p-'+e(pid)+'/materiali':'#oggi')+'">'+(pid?'Materiali e approvazioni':'Oggi')+'</a></div><h1>Revisione</h1>';
  const info='<div class="cxr-status" role="status">'+(msg?'<p>'+e(msg)+'</p>':'')+(busy?'<p>'+e(busy)+'</p>':'')+(waiting?'<p>'+waiting+(waiting===1?' nota conservata':' note conservate')+' su questo dispositivo, da inviare.</p>':'')+'</div>';
- const nhLatest=index.find(x=>x.Progetto==='NH'&&iv.test(x.Pacchetto_R6||''));
- if(!pid)return '<div class="cxr">'+head+info+'<p class="sub">Confronta le versioni e lascia un commento sul punto che stai guardando.</p><div class="cxr-grid">'+index.filter(p=>!['HAB-FABLE','HAB-X1','HAB-X1-ARTE','HAB-X1-ARTE-02','HAB-FABLE-B1','LL-C1'].includes(p.Progetto)).map(p=>'<a class="card" href="'+projectReview(p.Progetto)+'"><b>'+e(p.Progetto==='NH'?'BALÆN · Revisione':p.Titolo||p.Progetto)+'</b><span>'+e(p.offline?'Salvato su questo dispositivo':'Apri revisione')+'</span>'+(p.Progetto==='NH'?(iv.test(p.Blocker_R7||'')?topicBadge(blockerEd):iv.test(p.Inquadratura||'')?topicBadge(framingEd):iv.test(p.Primo_piano||'')?topicBadge(muzzleEd):iv.test(p.Collaudo_Qualita||'')?topicBadge(qualityEd):iv.test(p.Tipografia_landing||'')?topicBadge(landingTypeEd):''):topicBadge(cardRelease(p),priorCard(p)))+'</a>').join('')+index.map(deliveryLink).join('')+(nhLatest&&iv.test(nhLatest.Pacchetto_R61||'')?'<a class="card" href="'+url('NH','r6')+'"><b>BALÆN R6 · Consegna originale di Claude</b><span>Archivio privato</span></a>':'')+'</div>'+(checking?'<p>Controllo l’indice…</p>':'')+'</div>';
+ if(!pid)return '<div class="cxr">'+head+info+catalogView()+'</div>';
  if(!archive)return '<div class="cxr">'+head+info+(checking?'<p>Controllo l’indice…</p>':'')+bt('refresh','Riprova')+'</div>';
  const cats='<nav class="cxr-tools" aria-label="Tipo di materiale">'+views.map(([k,label])=>'<a class="btn" '+(cat===k?'aria-current="page"':'')+' href="'+url(pid,k)+'">'+label+'</a>').join('')+'</nav>';
  const selected=cat==='social'&&xid==='reel'?'reel':cat==='social'?'post':cat==='other'?'other':'landing';
