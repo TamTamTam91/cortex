@@ -6,7 +6,8 @@ const route=()=>/^#revisione\/LL(?:\/(?:corso|landing))?\/?$/.test(location.hash
 const PROJECT='LL';
 const EDITIONS={
  'LEAN-YB-V15':{row:'LL',version:'V15',label:'V15 · precedente',sha:'d0ca57c074f115d00ae648b3c8beb6515a67282573a0c89860d4bbcdcc19ed6d'},
- 'LEAN-YB-C1-07211A8':{row:'LL-C1',version:'C1-07211A8',label:'C1 · 18 dicembre · Opus 5.5 Extra',sha:'a7c43210f6e7b0150392a3ddaa38384f3f97f0b9bf93243c1da2e0e16065ce32'}
+ 'LEAN-YB-C1-07211A8':{row:'LL-C1',version:'C1-07211A8',label:'C1 · 18 dicembre · Opus 5.5 Extra',sha:'a7c43210f6e7b0150392a3ddaa38384f3f97f0b9bf93243c1da2e0e16065ce32'},
+ 'LEAN-YB-C1-07211A8-FABLE-R1':{row:'LL-C1-FABLE-R1',version:'C1-07211A8-FABLE-R1',label:'C1 · Revisione Fable R1 · Demo A–D',sha:'18f2df05e7351e8364b7dc0a5c47c885106e996976404431fc37cb49d7f9e325'}
 };
 let chosen=''; 
 const ID=/^[A-Za-z0-9_-]{1,140}$/;
