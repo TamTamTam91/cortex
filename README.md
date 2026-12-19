@@ -48,3 +48,11 @@ stanno in IndexedDB del browser su quel dispositivo; servono pagina aperta,
 rete e accesso Google per sincronizzare. Non salvare i progetti su
 dispositivi condivisi. Il tasto di rimozione dell'archivio non cancella le
 note in attesa.
+
+BALÆN · R7 (19/12/2026): la colonna `Blocker_R7` di REVISIONI_INDICE (riga NH)
+contiene l'ID Drive dell'indice R7 (schema=1, release BALAEN-R7-20261219, base
+BALAEN-C1-R4-PRIVATA, preview, landing[L01…L10].sizes, posts, reels). `revisione.js`
+lo monta dopo Inquadratura come versione separata `r7-blocker` («R7 · Blocker a
+vista») su landing, post e reel; le versioni e le note precedenti restano. Con la
+colonna vuota l'app resta alla R6.7. Le immagini mancanti sono riquadri «BLOCCANTE»
+dentro tavole, fogli e anteprima: non sono un errore dell'app.
