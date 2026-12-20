@@ -2,7 +2,26 @@
 (()=>{
 'use strict';
 const X=window.CX,R=window.CortexReview?.lean;if(!X||!R)return;
-const route=()=>/^#revisione\/LL(?:\/(?:corso|landing))?\/?$/.test(location.hash);
+const route=()=>/^#revisione\/LL(?:\/(?:corso|landing|lab4-mockup))?\/?$/.test(location.hash);
+const mockRoute=()=>/^#revisione\/LL\/lab4-mockup\/?$/.test(location.hash);
+const MOCKUP={row:'LL-LAB4-MOCKUP',release:'LEAN-YB-L4-MOCKUP-20261219',version:'LAB4-ASTRA-AE',label:'Lab 4 · Cinque mockup A–E',sha:'8df4fb1a8649d881e022e9d349ba7ebfa77169d6034b856c622fdd79e352e0c6'};
+const mockLabel={a:'Taccuino a margine',b:'Linea del turno',c:'Schede sul banco',d:'Manuale di campo',e:'Bussola compatta',all:'Confronto A–E'};
+let mockPoint=null, loadingMock=false;
+function mockHtml(bytes){
+ const html=new TextDecoder().decode(bytes);
+ const lock=`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">`;
+ const bridge=`<script>(function(){
+  const report=()=>parent.postMessage({type:'lean-lab4-state',variant:v,page:s,title:scenes[s].title},'*');
+  window.addEventListener('message',ev=>{
+   if(ev.source!==parent||ev.data?.type!=='lean-lab4-step'||v==='all'||![-1,1].includes(ev.data.dir))return;
+   const dest=s+ev.data.dir;
+   if(dest>=0&&dest<scenes.length){s=dest;render(true);document.getElementById('view').scrollIntoView({block:'start'});report();}
+  });
+  document.addEventListener('click',()=>queueMicrotask(report));
+  report();
+ })();<\/script>`;
+ return html.replace(/<meta charset="utf-8">/i,m=>m+lock).replace(/<\/body>/i,bridge+'</body>');
+}
 const PROJECT='LL';
 const EDITIONS={
  'LEAN-YB-V15':{row:'LL',version:'V15',label:'V15 · precedente',sha:'d0ca57c074f115d00ae648b3c8beb6515a67282573a0c89860d4bbcdcc19ed6d'},
@@ -26,7 +45,8 @@ function mount(){
  root=document.createElement('section');root.className='cxl';root.hidden=true;root.id='cxl-workspace';root.setAttribute('aria-label','Revisione del corso Lean Up');
  root.innerHTML=`
  <div class="cxl-controls" aria-label="Comandi della revisione">
-  <a class="btn" id="cxl-back" href="#p-LL">← Progetto Lean-up</a><strong class="cxl-toplabel">Revisione Lean Up</strong>
+  <a class="btn" id="cxl-back" href="#p-LL">← Progetto Lean-up</a><strong class="cxl-toplabel" id="cxl-toplabel">Revisione Lean Up</strong>
+  <a class="btn" id="cxl-switch" href="#revisione/LL/lab4-mockup">Lab 4 · Cinque mockup</a>
   <select id="cxl-edition" aria-label="Edizione da rivedere" disabled></select>
   <select id="cxl-mode" aria-label="Modalità vocale"><option value="pin">Questa pagina</option><option value="track">Segui il percorso</option></select>
   <button class="btn" id="cxl-record" type="button" disabled>🎙 Registra</button>
@@ -75,7 +95,13 @@ function mount(){
  };
  el('retry').onclick=()=>openCourse(true);
  el('login').onclick=()=>window.cortexGoogle?.connect();
- el('back').onclick=ev=>{if(take||pending||recovery){ev.preventDefault();say('Prima ferma e salva il vocale, poi torna al progetto.');}};
+ for(const id of ['back','switch'])el(id).onclick=ev=>{if(take||pending||recovery){ev.preventDefault();say('Prima ferma e salva il vocale, poi cambia vista.');}};
+ window.addEventListener('message',ev=>{
+  if(ev.source!==frame.contentWindow||!source?.mock||!mockRoute()||ev.data?.type!=='lean-lab4-state')return;
+  const {variant,page,title}=ev.data;
+  if(!Object.hasOwn(mockLabel,variant)||!Number.isInteger(page)||page<0||page>=7||typeof title!=='string')return;
+  mockPoint={variant,page,title:title.slice(0,100)};tick();
+ });
  document.addEventListener('fullscreenchange',fullLabel);
  document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&root.classList.contains('cxl-wide')&&!el('dialog').open){root.classList.remove('cxl-wide');fullLabel();}});
 }
@@ -93,30 +119,35 @@ function fullLabel(){
  set('full',on?'Esci da schermo intero':'Schermo intero');el('full').setAttribute('aria-pressed',String(on));
 }
 async function openCourse(force=false){
- if(!route()||loadState==='loading'||sourceURL&&!force)return;
+ const mock=mockRoute();
+ if(!route()||loadState==='loading'||sourceURL&&source?.mock===mock&&!force)return;
+ loadingMock=mock;
  if(!online()){
-  if(!sourceURL)opening(navigator.onLine?'Accedi a Google per aprire il corso privato.':'Per aprire il corso per la prima volta serve una connessione.',false,navigator.onLine);
+  if(!sourceURL||source?.mock!==mock)opening(navigator.onLine?'Accedi a Google per aprire questa revisione privata.':'Per aprire questa revisione serve una connessione.',false,navigator.onLine);
   return;
  }
- if(loadState==='error'&&!force&&now()-failed<10000)return;
+ if(loadState==='error'&&loadingMock===mock&&!force&&now()-failed<10000)return;
  loadState='loading';opening('Apro la copia privata del corso…');set('location','Carico il corso…');
  try{
   const rows=await X.readTab('REVISIONI_INDICE',true);
   const available=Object.keys(EDITIONS).filter(release=>rows.filter(r=>r.Progetto===EDITIONS[release].row&&r.Edizione===release&&ID.test(r.Indice_Drive)&&ID.test(r.Cartella_audio)).length===1);
-  if(!available.length)throw new Error('La revisione del corso non è ancora configurata.');
-  const release=available.includes(chosen)?chosen:available.at(-1),edition=EDITIONS[release];
-  const v=rows.find(r=>r.Progetto===edition.row&&r.Edizione===release&&ID.test(r.Indice_Drive)&&ID.test(r.Cartella_audio));
-  chosen=release;
+  if(!mock&&!available.length)throw new Error('La revisione del corso non è ancora configurata.');
+  const release=mock?MOCKUP.release:available.includes(chosen)?chosen:available.at(-1),edition=mock?MOCKUP:EDITIONS[release];
+  const matching=rows.filter(r=>r.Progetto===edition.row&&r.Edizione===release&&ID.test(r.Indice_Drive)&&ID.test(r.Cartella_audio));
+  if(matching.length!==1)throw new Error(mock?'I mockup non sono ancora nel catalogo privato.':'Indice della revisione non valido.');
+  const v=matching[0];if(!mock)chosen=release;
   el('edition').replaceChildren(...available.reverse().map(k=>new Option(EDITIONS[k].label,k)));
-  el('edition').value=release;
+  el('edition').value=chosen;
   const raw=await X.call('Google Drive','get_media',{fileId:v.Indice_Drive},{cache:false});
   if(!(raw instanceof Blob)||raw.size<1024||raw.size>24*1024*1024)throw new Error('La copia del corso non ha un formato valido.');
   const bytes=await raw.arrayBuffer();
   const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
   if(sha!==edition.sha)throw new Error('Copia non verificata: non la apro.');
-  if(!route()){loadState='';return;}
+  if(!route()||mock!==mockRoute()){loadState='';after();return;}
   if(sourceURL)URL.revokeObjectURL(sourceURL);
-  source={audioFolder:v.Cartella_audio,release,version:edition.version};current=null;notes=[];notesEpoch++;frame.title='Lean Up · Yellow Belt · '+edition.label;sourceURL=URL.createObjectURL(new Blob([bytes],{type:'text/html;charset=utf-8'}));
+  source={audioFolder:v.Cartella_audio,release,version:edition.version,mock};current=null;mockPoint=null;notes=[];notesEpoch++;frame.title='Lean Up · '+edition.label;
+  frame.setAttribute('sandbox',mock?'allow-scripts':'allow-scripts allow-same-origin');
+  sourceURL=URL.createObjectURL(new Blob([mock?mockHtml(bytes):bytes],{type:'text/html;charset=utf-8'}));
   // The trusted, SHA-pinned bundle has a nested iframe and requires same origin to run.
   // Never run arbitrary Drive HTML. The course itself has connect-src 'none'.
   frame.src=sourceURL;frame.hidden=false;el('opening').hidden=true;loadState='loaded';
@@ -129,7 +160,13 @@ async function openCourse(force=false){
 }
 function target(){
  try{
-  if(!source||!sourceURL)return null;
+  if(!source||!sourceURL||source.mock!==mockRoute())return null;
+  if(source.mock){
+   if(!mockPoint)return null;
+   const {variant,page,title}=mockPoint;
+   return {path:'/lab4-mockup',lab:'4',step:'MOCKUP-'+variant.toUpperCase(),page:variant==='all'?null:page+1,view:variant,
+    label:variant==='all'?'Lab 4 · Confronto A–E':'Lab 4 · '+variant.toUpperCase()+' · '+title};
+  }
   const w=frame.contentWindow,d=w.LeanOffline.diagnostics();
   if(!d.ready||!d.route)return null;
   const u=new URL(d.route,'https://offline.invalid');
@@ -146,6 +183,7 @@ function target(){
 // The review index lists all steps, and the guide reports its own page count.
 function reviewNavigation(t){
  if(!t?.lab)return null;
+ if(source?.mock)return t.page?{pos:t.page-1,total:7,prev:t.page>1,next:t.page<7}:null;
  try{
   const w=frame.contentWindow.document.getElementById('course').contentWindow;
   const kit=w.Kit?.revisione, current=kit?.corrente();
@@ -160,6 +198,7 @@ function reviewNavigation(t){
 function moveReviewPage(dir){
  const nav=reviewNavigation(target()), dest=nav?.[dir];
  if(!dest){tick();return;}
+ if(source?.mock){frame.contentWindow.postMessage({type:'lean-lab4-step',dir:dir==='prev'?-1:1},'*');return;}
  const {w,kit}=nav;
  const address=(step,page)=>{
   const u=new URL(w.__LY_location.href);
@@ -227,7 +266,7 @@ async function start(){
  pending=true;tick();say('Apro il microfono…');let stream,m;
  try{
   stream=await navigator.mediaDevices.getUserMedia({audio:true});
-  if(!route()){stream.getTracks().forEach(x=>x.stop());return;}
+  if(!route()||source?.mock!==mockRoute()){stream.getTracks().forEach(x=>x.stop());return;}
   const format=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus'].find(x=>MediaRecorder.isTypeSupported?.(x));
   try{m=new MediaRecorder(stream,{...(format?{mimeType:format}:{}),audioBitsPerSecond:48000});}catch{m=new MediaRecorder(stream);}
   const s={m,stream,mode,anchor,started:now(),events:[],chunks:[],size:0,audioFolder,stopWhy:''};
@@ -314,13 +353,22 @@ function after(){
   if(document.fullscreenElement===root)document.exitFullscreen().catch(()=>{});
   root.classList.remove('cxl-wide');fullLabel();return;
  }
- if(!sourceURL&&!['loading','error'].includes(loadState))openCourse();
+ const mock=mockRoute(), link=el('switch');
+ link.href=mock?'#revisione/LL/corso':'#revisione/LL/lab4-mockup';
+ link.textContent=mock?'Torna al corso':'Lab 4 · Cinque mockup';
+ set('toplabel',mock?'Lab 4 · Proposte da rivedere':'Revisione Lean Up');
+ el('edition').hidden=mock;
+ if(source&&source.mock!==mock&&(take||pending||recovery)){
+  history.replaceState(null,'',source.mock?'#revisione/LL/lab4-mockup':'#revisione/LL/corso');
+  say('Prima ferma e salva il vocale, poi cambia vista.');return;
+ }
+ if(loadState!=='loading'&&(!sourceURL||source?.mock!==mock)&&!(loadState==='error'&&loadingMock===mock))openCourse(true);
  if(online()&&Date.now()-lastSync>15000){lastSync=Date.now();R.sync().catch(()=>{});}
  tick();
 }
 window.CortexLeanReview={after,recording:()=>!!take||pending||!!recovery};
 window.addEventListener('hashchange',after);
-window.addEventListener('online',()=>{if(!route())return;if(!sourceURL)openCourse(true);if(!take&&!pending)R.sync().catch(()=>{});});
+window.addEventListener('online',()=>{if(!route())return;if(!sourceURL||source?.mock!==mockRoute())openCourse(true);if(!take&&!pending)R.sync().catch(()=>{});});
 window.addEventListener('offline',()=>{if(route()&&source)say('Sei offline: puoi continuare sul corso aperto. I commenti restano sul dispositivo fino alla sincronizzazione.');});
 window.addEventListener('cortex:lean-notes',()=>{if(route())refreshNotes();});
 window.addEventListener('beforeunload',ev=>{if(take||pending||recovery){ev.preventDefault();ev.returnValue='';}});
