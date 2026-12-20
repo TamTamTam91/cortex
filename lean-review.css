@@ -45,3 +45,9 @@ body.cxh-active #view,body.cxh-active #claude-go{display:none}
 
 .cxh-music .cxl-frame{width:min(100%,1000px);min-height:75dvh;height:75dvh}
 .cxh-music [hidden]{display:none!important}
+
+.cxl .cxl-direction-bar{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .8rem;padding:.5rem .75rem;border-bottom:1px solid var(--line,#c9d4ce);font-size:.86rem}
+.cxl .cxl-direction-bar[hidden]{display:none}
+.cxl .cxl-direction-bar select{max-width:100%;font:inherit;padding:.27rem .5rem}
+.cxl .cxl-direction-bar span{opacity:.82}
+@media(max-width:440px){.cxl .cxl-direction-bar{gap:.32rem .55rem}.cxl .cxl-direction-bar span{flex-basis:100%}}
