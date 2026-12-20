@@ -2,15 +2,27 @@
 (()=>{
 'use strict';
 const X=window.CX,R=window.CortexReview?.lean;if(!X||!R)return;
-const route=()=>/^#revisione\/LL(?:\/(?:corso|landing|lab4-mockup))?\/?$/.test(location.hash);
-const mockRoute=()=>/^#revisione\/LL\/lab4-mockup\/?$/.test(location.hash);
+const route=()=>/^#revisione\/LL(?:\/(?:corso|landing|lab4-mockup|lab4-fasi))?\/?$/.test(location.hash);
+const reviewMode=()=>location.hash.replace(/\/$/,'').endsWith('/lab4-fasi')?'fasi':location.hash.replace(/\/$/,'').endsWith('/lab4-mockup')?'ae':'corso';
+const reviewPath=mode=>'#revisione/LL/'+({corso:'corso',ae:'lab4-mockup',fasi:'lab4-fasi'}[mode]||'corso');
+const PHASE={row:'LL-LAB4-FASI',release:'LEAN-YB-L4-FASI-20261220',version:'LAB4-FASI-01',label:'Lab 4 · Fasi integrate',sha:'88b55d9b1ed97201bab8107adc92345f5e8f553784f02faf8a4a69f07bb4009a'};
 const MOCKUP={row:'LL-LAB4-MOCKUP',release:'LEAN-YB-L4-MOCKUP-20261219',version:'LAB4-ASTRA-AE',label:'Lab 4 · Cinque mockup A–E',sha:'8df4fb1a8649d881e022e9d349ba7ebfa77169d6034b856c622fdd79e352e0c6'};
 const mockLabel={a:'Taccuino a margine',b:'Linea del turno',c:'Schede sul banco',d:'Manuale di campo',e:'Bussola compatta',all:'Confronto A–E'};
 let mockPoint=null, loadingMock=false;
-function mockHtml(bytes){
+function mockHtml(bytes,mode){
  const html=new TextDecoder().decode(bytes);
  const lock=`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">`;
- const bridge=`<script>(function(){
+ const bridge=mode==='fasi'?`<script>(function(){
+  const report=()=>parent.postMessage({type:'lean-lab4-phases',page:screen,title:text[screen][4],onCompare:!old.hidden,canNext:screen<3&&!demo.querySelector('.solid')?.disabled},'*');
+  window.addEventListener('message',ev=>{
+   if(ev.source!==parent||ev.data?.type!=='lean-lab4-step'||!old.hidden||![-1,1].includes(ev.data.dir))return;
+   const dest=screen+ev.data.dir;
+   if(dest<0||dest>=text.length||dest>screen&&demo.querySelector('.solid')?.disabled)return;
+   screen=dest;render(true);report();
+  });
+  document.addEventListener('click',()=>queueMicrotask(report));
+  report();
+ })();<\/script>`:`<script>(function(){
   const report=()=>parent.postMessage({type:'lean-lab4-state',variant:v,page:s,title:scenes[s].title},'*');
   window.addEventListener('message',ev=>{
    if(ev.source!==parent||ev.data?.type!=='lean-lab4-step'||v==='all'||![-1,1].includes(ev.data.dir))return;
@@ -97,7 +109,13 @@ function mount(){
  el('login').onclick=()=>window.cortexGoogle?.connect();
  for(const id of ['back','switch'])el(id).onclick=ev=>{if(take||pending||recovery){ev.preventDefault();say('Prima ferma e salva il vocale, poi cambia vista.');}};
  window.addEventListener('message',ev=>{
-  if(ev.source!==frame.contentWindow||!source?.mock||!mockRoute()||ev.data?.type!=='lean-lab4-state')return;
+  if(ev.source!==frame.contentWindow||!source?.mock||source.mode!==reviewMode())return;
+  if(source.mode==='fasi'&&ev.data?.type==='lean-lab4-phases'){
+   const {page,title,onCompare,canNext}=ev.data;
+   if(!Number.isInteger(page)||page<0||page>=4||typeof title!=='string')return;
+   mockPoint={variant:onCompare?'reference':'phases',page,title:title.slice(0,100),canNext:canNext===true};tick();return;
+  }
+  if(source.mode!=='ae'||ev.data?.type!=='lean-lab4-state')return;
   const {variant,page,title}=ev.data;
   if(!Object.hasOwn(mockLabel,variant)||!Number.isInteger(page)||page<0||page>=7||typeof title!=='string')return;
   mockPoint={variant,page,title:title.slice(0,100)};tick();
@@ -119,20 +137,21 @@ function fullLabel(){
  set('full',on?'Esci da schermo intero':'Schermo intero');el('full').setAttribute('aria-pressed',String(on));
 }
 async function openCourse(force=false){
- const mock=mockRoute();
- if(!route()||loadState==='loading'||sourceURL&&source?.mock===mock&&!force)return;
- loadingMock=mock;
+ const mode=reviewMode(), mock=mode!=='corso';
+ if(!route()||loadState==='loading'||sourceURL&&source?.mode===mode&&!force)return;
+ loadingMock=mode;
  if(!online()){
-  if(!sourceURL||source?.mock!==mock)opening(navigator.onLine?'Accedi a Google per aprire questa revisione privata.':'Per aprire questa revisione serve una connessione.',false,navigator.onLine);
+  if(!sourceURL||source?.mode!==mode)opening(navigator.onLine?'Accedi a Google per aprire questa revisione privata.':'Per aprire questa revisione serve una connessione.',false,navigator.onLine);
   return;
  }
- if(loadState==='error'&&loadingMock===mock&&!force&&now()-failed<10000)return;
+ if(loadState==='error'&&loadingMock===mode&&!force&&now()-failed<10000)return;
  loadState='loading';opening('Apro la copia privata del corso…');set('location','Carico il corso…');
  try{
   const rows=await X.readTab('REVISIONI_INDICE',true);
   const available=Object.keys(EDITIONS).filter(release=>rows.filter(r=>r.Progetto===EDITIONS[release].row&&r.Edizione===release&&ID.test(r.Indice_Drive)&&ID.test(r.Cartella_audio)).length===1);
   if(!mock&&!available.length)throw new Error('La revisione del corso non è ancora configurata.');
-  const release=mock?MOCKUP.release:available.includes(chosen)?chosen:available.at(-1),edition=mock?MOCKUP:EDITIONS[release];
+  const candidate=mode==='fasi'?PHASE:MOCKUP;
+  const release=mock?candidate.release:available.includes(chosen)?chosen:available.at(-1),edition=mock?candidate:EDITIONS[release];
   const matching=rows.filter(r=>r.Progetto===edition.row&&r.Edizione===release&&ID.test(r.Indice_Drive)&&ID.test(r.Cartella_audio));
   if(matching.length!==1)throw new Error(mock?'I mockup non sono ancora nel catalogo privato.':'Indice della revisione non valido.');
   const v=matching[0];if(!mock)chosen=release;
@@ -143,27 +162,32 @@ async function openCourse(force=false){
   const bytes=await raw.arrayBuffer();
   const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
   if(sha!==edition.sha)throw new Error('Copia non verificata: non la apro.');
-  if(!route()||mock!==mockRoute()){loadState='';after();return;}
+  if(!route()||mode!==reviewMode()){loadState='';after();return;}
   if(sourceURL)URL.revokeObjectURL(sourceURL);
-  source={audioFolder:v.Cartella_audio,release,version:edition.version,mock};current=null;mockPoint=null;notes=[];notesEpoch++;frame.title='Lean Up · '+edition.label;
+  source={audioFolder:v.Cartella_audio,release,version:edition.version,mock,mode};current=null;mockPoint=null;notes=[];notesEpoch++;frame.title='Lean Up · '+edition.label;
   frame.setAttribute('sandbox',mock?'allow-scripts':'allow-scripts allow-same-origin');
-  sourceURL=URL.createObjectURL(new Blob([mock?mockHtml(bytes):bytes],{type:'text/html;charset=utf-8'}));
+  sourceURL=URL.createObjectURL(new Blob([mock?mockHtml(bytes,mode):bytes],{type:'text/html;charset=utf-8'}));
   // The trusted, SHA-pinned bundle has a nested iframe and requires same origin to run.
   // Never run arbitrary Drive HTML. The course itself has connect-src 'none'.
   frame.src=sourceURL;frame.hidden=false;el('opening').hidden=true;loadState='loaded';
   say('Puoi navigare e registrare senza interrompere il vocale.');
   refreshNotes();R.sync().catch(()=>{});
  }catch(err){
+  if(!route()||mode!==reviewMode()){loadState='';after();return;}
   loadState='error';failed=now();source=null;set('location','Corso non aperto');
   if(route())opening((err.message||'Accesso non riuscito').slice(0,200),true,!X.S.mcp);
  }
 }
 function target(){
  try{
-  if(!source||!sourceURL||source.mock!==mockRoute())return null;
+  if(!source||!sourceURL||source.mode!==reviewMode())return null;
   if(source.mock){
    if(!mockPoint)return null;
-   const {variant,page,title}=mockPoint;
+   const {variant,page,title,canNext}=mockPoint;
+   if(source.mode==='fasi'){
+    return {path:'/lab4-fasi',lab:'4',step:variant==='reference'?'FASI-CONFRONTO':['FASI-MISURA','FASI-PASSAGGIO','FASI-PREVISIONE','FASI-RISULTATO'][page],
+     page:variant==='reference'?null:page+1,view:variant,label:variant==='reference'?'Lab 4 · Confronto con la barra R1':'Lab 4 · '+title,canNext};
+   }
    return {path:'/lab4-mockup',lab:'4',step:'MOCKUP-'+variant.toUpperCase(),page:variant==='all'?null:page+1,view:variant,
     label:variant==='all'?'Lab 4 · Confronto A–E':'Lab 4 · '+variant.toUpperCase()+' · '+title};
   }
@@ -183,6 +207,7 @@ function target(){
 // The review index lists all steps, and the guide reports its own page count.
 function reviewNavigation(t){
  if(!t?.lab)return null;
+ if(source?.mode==='fasi')return t.page?{pos:t.page-1,total:4,prev:t.page>1,next:t.canNext}:null;
  if(source?.mock)return t.page?{pos:t.page-1,total:7,prev:t.page>1,next:t.page<7}:null;
  try{
   const w=frame.contentWindow.document.getElementById('course').contentWindow;
@@ -237,7 +262,7 @@ function tick(){
  for(const [id,end] of [['prev','Prima'],['next','Ultima']]){
   const button=el(id),enabled=!!nav?.[id];
   button.disabled=!enabled;
-  button.title=enabled?'Solo revisione: non conta come esercizio svolto':t?.lab?end+' schermata del laboratorio':'Apri un laboratorio per sfogliare le schermate';
+  button.title=enabled?'Solo revisione: non conta come esercizio svolto':source?.mode==='fasi'&&t?.step==='FASI-PREVISIONE'&&id==='next'?'Scegli una risposta per vedere il risultato':t?.lab?end+' schermata del laboratorio':'Apri un laboratorio per sfogliare le schermate';
  }
  if(t){
   const label=nav?t.label+' · schermata '+(nav.pos+1)+'/'+nav.total:t.label;
@@ -266,7 +291,7 @@ async function start(){
  pending=true;tick();say('Apro il microfono…');let stream,m;
  try{
   stream=await navigator.mediaDevices.getUserMedia({audio:true});
-  if(!route()||source?.mock!==mockRoute()){stream.getTracks().forEach(x=>x.stop());return;}
+  if(!route()||source?.mode!==reviewMode()){stream.getTracks().forEach(x=>x.stop());return;}
   const format=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus'].find(x=>MediaRecorder.isTypeSupported?.(x));
   try{m=new MediaRecorder(stream,{...(format?{mimeType:format}:{}),audioBitsPerSecond:48000});}catch{m=new MediaRecorder(stream);}
   const s={m,stream,mode,anchor,started:now(),events:[],chunks:[],size:0,audioFolder,stopWhy:''};
@@ -353,22 +378,22 @@ function after(){
   if(document.fullscreenElement===root)document.exitFullscreen().catch(()=>{});
   root.classList.remove('cxl-wide');fullLabel();return;
  }
- const mock=mockRoute(), link=el('switch');
- link.href=mock?'#revisione/LL/corso':'#revisione/LL/lab4-mockup';
- link.textContent=mock?'Torna al corso':'Lab 4 · Cinque mockup';
- set('toplabel',mock?'Lab 4 · Proposte da rivedere':'Revisione Lean Up');
- el('edition').hidden=mock;
- if(source&&source.mock!==mock&&(take||pending||recovery)){
-  history.replaceState(null,'',source.mock?'#revisione/LL/lab4-mockup':'#revisione/LL/corso');
+ const mode=reviewMode(), mock=mode!=='corso', link=el('switch');
+ if(source&&source.mode!==mode&&(take||pending||recovery)){
+  history.replaceState(null,'',reviewPath(source.mode));
   say('Prima ferma e salva il vocale, poi cambia vista.');return;
  }
- if(loadState!=='loading'&&(!sourceURL||source?.mock!==mock)&&!(loadState==='error'&&loadingMock===mock))openCourse(true);
+ link.href=reviewPath(mock?'corso':'fasi');
+ link.textContent=mock?'Torna al corso':'Lab 4 · Fasi integrate';
+ set('toplabel',mode==='fasi'?'Lab 4 · Fasi integrate':mock?'Lab 4 · Proposte da rivedere':'Revisione Lean Up');
+ el('edition').hidden=mock;
+ if(loadState!=='loading'&&(!sourceURL||source?.mode!==mode)&&!(loadState==='error'&&loadingMock===mode))openCourse(true);
  if(online()&&Date.now()-lastSync>15000){lastSync=Date.now();R.sync().catch(()=>{});}
  tick();
 }
 window.CortexLeanReview={after,recording:()=>!!take||pending||!!recovery};
 window.addEventListener('hashchange',after);
-window.addEventListener('online',()=>{if(!route())return;if(!sourceURL||source?.mock!==mockRoute())openCourse(true);if(!take&&!pending)R.sync().catch(()=>{});});
+window.addEventListener('online',()=>{if(!route())return;if(!sourceURL||source?.mode!==reviewMode())openCourse(true);if(!take&&!pending)R.sync().catch(()=>{});});
 window.addEventListener('offline',()=>{if(route()&&source)say('Sei offline: puoi continuare sul corso aperto. I commenti restano sul dispositivo fino alla sincronizzazione.');});
 window.addEventListener('cortex:lean-notes',()=>{if(route())refreshNotes();});
 window.addEventListener('beforeunload',ev=>{if(take||pending||recovery){ev.preventDefault();ev.returnValue='';}});
