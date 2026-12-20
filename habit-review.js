@@ -5,7 +5,7 @@ const X=window.CX,RH=window.CortexReview?.habit,RM=window.CortexReview?.music;if
 const reviewFor=project=>project==='MUSIC'?RM:RH;
 const R={sync:()=>RH.sync(),add:n=>reviewFor(n.project).add(n),list:()=>reviewFor(projectOf(selected)).list(),audio:n=>reviewFor(projectOf(selected)).audio(n)};
 const musicRoute=()=>/^#revisione\/MUSIC(?:\/(?:corso|landing|mockup))?\/?$/.test(location.hash);
-const route=()=>musicRoute()||/^#revisione\/HAB(?:\/(?:app|landing|fable|x1|x1-arte|x1-arte-02|fable-b1))?\/?$/.test(location.hash);
+const route=()=>musicRoute()||/^#revisione\/HAB(?:\/(?:app|landing|fable|x1|x1-arte|x1-arte-02|direzioni|fable-b1))?\/?$/.test(location.hash);
 const isMusic=build=>build===music||build===musicR1;
 const projectOf=build=>isMusic(build)?'MUSIC':'HAB';
 const address=build=>'#revisione/'+projectOf(build)+'/'+build.path;
@@ -13,11 +13,12 @@ const pv={release:'HAB-PV3-CORTEX-01',version:'PV3',row:'HAB',label:'PV3 · app 
 const fable={release:'HAB-FABLE-20261215',version:'Fable-20261215',row:'HAB-FABLE',label:'Fable · 15 dic · mockup',path:'fable',sha:'54ed4b1f2b331651dd012ee7c06b8085251881ec2a9103854ac0f37a317b903d'};
 const x1={release:'HAB-PV3-X1-C1',version:'X1-C1',row:'HAB-X1',label:'X1 · 18 dic · candidata privata',path:'x1',sha:'73a349847890610936250dc765cea7a151e95b7ce2ec2f9cf91b0ba81e2bc1dc'};
 const art2={release:'HAB-PV3-X1-ARTE-02',version:'X1-ARTE-02',row:'HAB-X1-ARTE-02',label:'X1 · immagini 02 · app privata',path:'x1-arte-02',sha:'e0946232451ea2726db0c3d27abfa671256ea9c18b4f3c3460b185f79dc851e6'};
+const creative={release:'HAB-CREATIVE-AD-01',version:'AD-01',row:'HAB-DIREZIONI',label:'Direzioni creative A–D',path:'direzioni',sha:'001c408032a1e407a64b5b64d2e872bdf5da34d1c2497f096a350125600a028c'};
 const b1={release:'HAB-FABLE-20261219-B1',version:'Fable-B1',row:'HAB-FABLE-B1',label:'Fable · 19 dic · prototipo immagini',path:'fable-b1',sha:'a019a80d9f089415c4ee277a1c524124e056f44190c01b8301e1590de2617b6d'};
 const art={release:'HAB-PV3-X1-ARTE-01',version:'X1-ARTE-01',row:'HAB-X1-ARTE',label:'X1 · immagini · candidata privata',path:'x1-arte',sha:'02ac907c8b5d8b127c4020c4a93fcf556516c4f6daf0c996c442d0e68042ccdd'};
 const music={release:'DSO-G1-C1',version:'C1',row:'MUSIC',label:'C1 · candidata privata',path:'corso',sha:'44ba095a13fc4a1029215f8249b2d94904ededc87ecf8cf748867276a47cf227'};
 const musicR1={release:'DSO-R1-MOCKUP',version:'R1',row:'MUSIC-R1',label:'R1 · Mockup da approvare',path:'mockup',sha:'bdad161f00eee943cb675fbb147bebebdf2568edf0ca278642f83e5e2ff44a6c'};
-const edition=()=>{if(musicRoute())return location.hash.replace(/\/$/,'').endsWith('/mockup')?musicR1:music;const h=location.hash.replace(/\/$/,'');return h.endsWith('/x1-arte-02')?art2:h.endsWith('/fable-b1')?b1:h.endsWith('/fable')?fable:h.endsWith('/app')?pv:h.endsWith('/x1')?x1:art;};
+const edition=()=>{if(musicRoute())return location.hash.replace(/\/$/,'').endsWith('/mockup')?musicR1:music;const h=location.hash.replace(/\/$/,'');return h.endsWith('/direzioni')?creative:h.endsWith('/x1-arte-02')?art2:h.endsWith('/fable-b1')?b1:h.endsWith('/fable')?fable:h.endsWith('/app')?pv:h.endsWith('/x1')?x1:art;};
 let selected, fableTarget=null;
 const fNames={promessa:'01 · Promessa', 'come-funziona':'02 · Come funziona',prova:'03 · Prova il timbro',nome:'04 · Nome',abitudine:'05 · Prima abitudine',piano:'06 · Piano e frequenza',oggi:'07 · Abitudini / Oggi',calendario:'08 · Calendario'};
 const ID=/^[A-Za-z0-9_-]{1,140}$/;
@@ -31,10 +32,29 @@ const say=t=>{set('status',t);if(el('dialog')?.open)set('dialog-status',t);};
 const online=()=>navigator.onLine&&!!X.S.mcp;
 const now=()=>performance.now();
 
+let textAnchor=null;
+function sendPicks(message=''){
+ if(source?.edition!==creative)return;
+ const picks={};
+ for(const n of notes){
+  const r=n.references;
+  if(r?.mode==='choice'&&Number.isInteger(r.target?.screen)&&!Object.hasOwn(picks,r.target.screen-1)&&/^[A-D]?$/.test(r.choice))picks[r.target.screen-1]=r.choice;
+ }
+ frame.contentWindow.postMessage({type:'creative-picks',picks,msg:message},'*');
+}
+async function setPick(data){
+ const t=target();
+ if(!t||t.screen!==data.screen||t.variant!==data.variant||!(/^[A-D]$/.test(t.variant))||![t.variant,''].includes(data.choice))return;
+ const n=note(t,'choice',[],data.choice?'Preferisco '+data.choice:'Preferenza rimossa',null,source.audioFolder);
+ n.references.choice=data.choice;
+ try{await R.add(n);await refreshNotes();sendPicks('Preferenza salvata.');}
+ catch{sendPicks('Preferenza non salvata. Riprova.');}
+}
 function mount(){
  if(root)return;
  root=document.createElement('section');root.className='cxl cxh';root.hidden=true;root.id='cxh-workspace';root.setAttribute('aria-label','Revisione dell’app Habitnik');
- root.innerHTML=`
+ const style=document.createElement('style');style.textContent='.cxh-comparison .cxl-stage{padding:0;background:#10171e}.cxh-comparison .cxl-frame{width:100%;height:max(560px,calc(100dvh - 119px));min-height:0;border-radius:0}.cxh-comparison .cxl-controls select{max-width:100%}@media(max-width:760px){.cxh-comparison:not([hidden]){position:fixed;inset:0;z-index:91;height:100dvh!important;min-height:0!important;overflow:hidden!important}.cxh-comparison .cxl-stage{overflow:hidden}.cxh-comparison .cxl-controls{position:relative;gap:4px;padding:4px;max-height:34dvh;overflow:auto}.cxh-comparison .cxl-frame{height:100%;flex:1;min-height:0}.cxh-comparison #cxh-back{font-size:0}.cxh-comparison #cxh-back:before{content:"←";font-size:19px}.cxh-comparison #cxh-full{display:none}.cxh-comparison #cxh-edition{flex:1 1 77%}.cxh-comparison #cxh-mode{width:37%}.cxh-comparison #cxh-comments,.cxh-comparison #cxh-record{flex:1}.cxh-comparison #cxh-location{flex:1 1 60%;min-width:0}.cxh-comparison #cxh-status{padding:3px 6px;font-size:11px}}';root.append(style);
+ root.insertAdjacentHTML('beforeend',`
  <div class="cxl-controls" aria-label="Comandi della revisione">
   <a class="btn" id="cxh-back" href="#p-HAB">← Progetto Habitnik</a><strong class="cxl-toplabel">Habitnik</strong>
   <select id="cxh-edition" aria-label="Versione Habitnik"><option value="x1-arte">X1 · immagini · candidata privata</option><option value="x1">X1 · 18 dic · candidata privata</option><option value="fable">Fable · 15 dic · mockup</option><option value="app">PV3 · app completa</option></select>
@@ -64,14 +84,23 @@ function mount(){
   <button class="btn" id="cxh-save" type="button">Salva testo</button> <span id="cxh-dialog-status" role="status"></span>
   <footer><label>Mostra <select id="cxh-filter" aria-label="Mostra commenti"><option value="page">Questa pagina</option><option value="all">Tutti</option></select></label><button class="btn" id="cxh-sync" type="button">Sincronizza note</button></footer>
   <ul id="cxh-list"></ul>
- </dialog>`;
+ </dialog>`);
  document.getElementById('view').after(root);
- frame=el('frame'); frame.addEventListener('load',tick);
+ frame=el('frame'); frame.addEventListener('load',()=>{tick();if(source?.edition===creative)sendPicks();});
  el('edition').onchange=()=>{
   if(take||pending||recovery||loadState==='loading'){el('edition').value=selected.path;return;}
   location.hash='#revisione/'+projectOf(selected)+'/'+el('edition').value;
  };
  window.addEventListener('message',ev=>{
+  if(source?.edition===creative&&ev.source===frame.contentWindow&&ev.origin==='null'){
+   const d=ev.data;
+   if(d?.type==='creative-choice'){setPick(d);return;}
+   if(d?.type!=='creative-view'||!Number.isInteger(d.screen)||d.screen<1||d.screen>100||!['A','B','C','D','X1'].includes(d.variant)||typeof d.title!=='string')return;
+   const step='creative-'+d.screen+'-'+d.variant;
+   const view=String(d.state||'').replace(/[^a-zA-Z0-9_-]/g,'').slice(0,40);
+   fableTarget={path:'/direzioni/'+d.screen,step,page:d.screen,screen:d.screen,variant:d.variant,view,label:d.variant+' · '+d.screen+' · '+d.title.slice(0,70)};
+   tick();return;
+  }
   if(source?.edition===b1 && ev.source===frame.contentWindow && ev.origin==='null' && ev.data?.type==='hab-proto-b1'){
    const k=ev.data.scene;
    const titles={apertura:'Apertura',finale:'Fine di Primo volo',oggi:'Oggi',oggi3:'Tre abitudini',ritorno:'Ritorno',rapporto:'Rapporto'};
@@ -89,9 +118,9 @@ function mount(){
  el('size').onchange=()=>root.style.setProperty('--cxh-width',el('size').value+'px');
  el('record').onclick=()=>recovery?saveTake(recovery):take?stop():start();
  el('mark').onclick=()=>{const t=target();if(t&&take){mark(t,'punto');say('Punto segnato: '+t.label);}};
- el('comments').onclick=()=>{const d=el('dialog');if(!d.open)d.showModal();draw();refreshNotes();};
+ el('comments').onclick=()=>{if(selected===creative&&!textAnchor)textAnchor=target();const d=el('dialog');if(!d.open)d.showModal();draw();refreshNotes();};
  el('close').onclick=()=>el('dialog').close();
- el('dialog').addEventListener('close',clearAudio);
+ el('dialog').addEventListener('close',()=>{clearAudio();if(!el('text').value.trim())textAnchor=null;});
  el('filter').onchange=draw;
  el('save').onclick=saveText;
  el('sync').onclick=async()=>{if(!online()){say('La rete o l’accesso a Google mancano: le note restano sul dispositivo.');return;}say('Sincronizzo…');await R.sync();await refreshNotes();if(!notes.some(n=>n.status!=='sent'))say('Note sincronizzate.');else say('Ci sono ancora note in coda.');};
@@ -215,7 +244,7 @@ function resetEdition(next){
  selected=next;const m=isMusic(next);const title=m?'Dallo spartito all’orecchio':'Habitnik';root.classList.toggle('cxh-music',m);root.setAttribute('aria-label','Revisione · '+title);
  el('back').href=m?'#revisione':'#p-HAB';el('back').textContent=m?'← Revisione':'← Progetto Habitnik';
  root.querySelector('.cxl-toplabel').textContent=title;frame.title=m?title+' · '+next.version:'Habitnik · vista smartphone';
- const ed=el('edition');ed.setAttribute('aria-label',m?'Versione del corso':'Versione Habitnik');ed.replaceChildren(...(m?[musicR1,music]:[art2,b1,art,x1,fable,pv]).map(b=>new Option(b.label,b.path)));ed.hidden=false;ed.value=next.path;root.querySelector('.cxh-size').hidden=m;fableTarget=null;source=null;sourceURL=null;current=null;notes=[];notesEpoch++;failed=0;loadState='';
+ const ed=el('edition');ed.setAttribute('aria-label',m?'Versione del corso':'Versione Habitnik');ed.replaceChildren(...(m?[musicR1,music]:[art2,creative,b1,art,x1,fable,pv]).map(b=>new Option(b.label,b.path)));ed.hidden=false;ed.value=next.path;el('mode').options[0].textContent=next===creative?'Qui':'Questa pagina';el('mode').options[1].textContent=next===creative?'Percorso':'Segui il percorso';root.querySelector('.cxh-size').hidden=m||next===creative;root.classList.toggle('cxh-comparison',next===creative);frame.title=next===creative?creative.label:frame.title;textAnchor=null;fableTarget=null;source=null;sourceURL=null;current=null;notes=[];notesEpoch++;failed=0;loadState='';
  if(el('dialog').open)el('dialog').close();
  frame.removeAttribute('srcdoc');frame.removeAttribute('src');destroyBundle();el('text').value='';
  set('comments','Commenti');say('');tick();
@@ -243,16 +272,16 @@ async function openCourse(force=false){
   const build=selected;const a=rows.filter(v=>v.Progetto===build.row);
   const v=a[0];
   if(a.length!==1||!v||v.Edizione!==build.release||!ID.test(v.Indice_Drive)||!ID.test(v.Cartella_audio))throw new Error('La revisione dell’app non è ancora configurata.');
-  const payload=await ((build===b1||build===fable)?loadFable(v.Indice_Drive,build):build===musicR1?loadMusicR1(v.Indice_Drive):loadHabitnik(v.Indice_Drive,(n,t,k)=>opening('Carico '+k+': '+n+'/'+t+' parti…'),build));
+  const payload=await ((build===creative||build===b1||build===fable)?loadFable(v.Indice_Drive,build):build===musicR1?loadMusicR1(v.Indice_Drive):loadHabitnik(v.Indice_Drive,(n,t,k)=>opening('Carico '+k+': '+n+'/'+t+' parti…'),build));
   if(!route()||edition()!==build){destroyBundle();sourceURL=null;loadState='';after();return;}
   source={audioFolder:v.Cartella_audio,edition:build};
-  if(build===fable||build===b1){
+  if(build===creative||build===fable||build===b1){
    frame.setAttribute('sandbox','allow-scripts');sourceURL='srcdoc';frame.srcdoc=payload;
   }else{
    frame.setAttribute('sandbox','allow-scripts allow-same-origin');sourceURL=payload;frame.src=sourceURL;
   }
   frame.hidden=false;el('opening').hidden=true;loadState='loaded';
-  say(build===b1?'Prototipo Fable con dati fittizi. Usa Regia per cambiare scena.':build===fable?'Mockup navigabile: da Primo volo a Oggi e Calendario. L’app completa è in X1 o PV3.':'Puoi navigare e registrare senza interrompere il vocale.');
+  say(build===creative?'Qui fissa la schermata iniziale. Percorso segna anche i passaggi.':build===b1?'Prototipo Fable con dati fittizi. Usa Regia per cambiare scena.':build===fable?'Mockup navigabile: da Primo volo a Oggi e Calendario. L’app completa è in X1 o PV3.':'Puoi navigare e registrare senza interrompere il vocale.');
   refreshNotes();R.sync().catch(()=>{});
  }catch(err){
   loadState='error';failed=now();source=null;sourceURL=null;destroyBundle();set('location','Corso non aperto');
@@ -262,7 +291,7 @@ async function openCourse(force=false){
 function target(){
  try{
   if(!source||!sourceURL)return null;
-  if(source.edition===fable||source.edition===b1)return fableTarget;
+  if(source.edition===creative||source.edition===fable||source.edition===b1)return fableTarget;
   if(source.edition===musicR1){const doc=frame.contentDocument;const label=doc?.querySelector('main h1')?.textContent?.trim().slice(0,120), phase=doc?.querySelector('main .eyebrow')?.textContent?.trim();if(!label||!phase)return null;const p=(phase+'-'+label).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,78);return {path:p,step:p,page:null,view:'',label:phase+' · '+label};}
   if(source.edition===music){const w=frame.contentWindow;const title=w.document.querySelector('main h1, h1')?.textContent?.trim().slice(0,120);if(!title)return null;const p=(w.location.hash.slice(1)||'home');return {path:p,step:p.replace(/[^a-zA-Z0-9_-]/g,'-').slice(0,80),page:null,view:'',label:title};}
   const w=frame.contentWindow,a=w.HabitnikApp;
@@ -307,7 +336,7 @@ function tick(){
 }
 function note(t,mode,references,text,audio,audioFolder,build=selected){
  const tid=String(t.step||'mappa').replace(/[^A-Za-z0-9_-]/g,'-').slice(0,90)||'page';
- return {project:projectOf(build),item:projectOf(build)+'-'+tid+(t.view?'-'+t.view:''),title:t.label,kind:'app',release:build.release,version:build.version,compare:'',part:t.page==null?'':String(t.page),size:'',second:null,audioFolder,text,audio,
+ return {project:projectOf(build),item:projectOf(build)+'-'+tid+(t.view?'-'+t.view:''),title:t.label,kind:'app',release:build.release,version:build.version,compare:build===creative?t.variant:'',part:t.page==null?'':String(t.page),size:'',second:null,audioFolder,text,audio,
   references:{schema:1,mode,target:t,points:references||[]}};
 }
 async function start(){
@@ -355,9 +384,9 @@ async function saveTake(data){
  finally{pending=false;tick();}
 }
 async function saveText(){
- const area=el('text'),t=target(),s=area.value.trim();if(!source||!t||!s)return;
+ const area=el('text'),t=textAnchor||target(),s=area.value.trim();if(!source||!t||!s)return;
  el('save').disabled=true;
- try{await R.add(note(t,'text',[],s,null,source.audioFolder));area.value='';say('Commento scritto salvato.');await refreshNotes();}
+ try{await R.add(note(t,'text',[],s,null,source.audioFolder));area.value='';textAnchor=selected===creative?target():null;say('Commento scritto salvato.');await refreshNotes();}
  catch{say('Salvataggio non riuscito. Il testo è ancora qui.');}
  finally{el('save').disabled=false;}
 }
@@ -366,13 +395,13 @@ async function refreshNotes(){
  try{
   const result=await R.list();if(seq!==notesEpoch)return;
   notes=result.filter(n=>n.release===selected?.release).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
-  set('comments','Commenti'+(notes.length?' ('+notes.length+')':''));
+  sendPicks();set('comments','Commenti'+(notes.length?' ('+notes.length+')':''));
   if(el('dialog')?.open)draw();
  }catch{/* no comments removed on transient failure */}
 }
 function clearAudio(){for(const u of localURLs)URL.revokeObjectURL(u);localURLs=[];}
 function draw(){
- const t=target()||current,$list=el('list'),mode=el('filter').value;
+ const t=textAnchor||target()||current,$list=el('list'),mode=el('filter').value;
  const n=t&&source&&note(t,'text',[],'',null,source.audioFolder);
  set('anchor',t?t.label:'Nessuna schermata aperta');
  $list.replaceChildren();clearAudio();el('save').disabled=!n;
