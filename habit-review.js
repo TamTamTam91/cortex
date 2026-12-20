@@ -14,10 +14,10 @@ const fable={release:'HAB-FABLE-20261215',version:'Fable-20261215',row:'HAB-FABL
 const x1={release:'HAB-PV3-X1-C1',version:'X1-C1',row:'HAB-X1',label:'X1 · 18 dic · candidata privata',path:'x1',sha:'73a349847890610936250dc765cea7a151e95b7ce2ec2f9cf91b0ba81e2bc1dc'};
 const art2={release:'HAB-PV3-X1-ARTE-02',version:'X1-ARTE-02',row:'HAB-X1-ARTE-02',label:'X1 · immagini 02 · app privata',path:'x1-arte-02',sha:'e0946232451ea2726db0c3d27abfa671256ea9c18b4f3c3460b185f79dc851e6'};
 const creative={release:'HAB-CREATIVE-AD-01',version:'AD-01',row:'HAB-DIREZIONI',label:'Direzioni creative A–D',path:'direzioni',sha:'001c408032a1e407a64b5b64d2e872bdf5da34d1c2497f096a350125600a028c'};
-const b1={release:'HAB-FABLE-20261219-B1',version:'Fable-B1',row:'HAB-FABLE-B1',label:'Fable · 19 dic · prototipo immagini',path:'fable-b1',sha:'a019a80d9f089415c4ee277a1c524124e056f44190c01b8301e1590de2617b6d'};
+const b1={release:'HAB-FABLE-20261219-B1',version:'Fable-B1',row:'HAB-FABLE-B1',label:'Fable B1 · prototipo immagini',path:'fable-b1',sha:'a019a80d9f089415c4ee277a1c524124e056f44190c01b8301e1590de2617b6d'};
 const art={release:'HAB-PV3-X1-ARTE-01',version:'X1-ARTE-01',row:'HAB-X1-ARTE',label:'X1 · immagini · candidata privata',path:'x1-arte',sha:'02ac907c8b5d8b127c4020c4a93fcf556516c4f6daf0c996c442d0e68042ccdd'};
 const music={release:'DSO-G1-C1',version:'C1',row:'MUSIC',label:'C1 · candidata privata',path:'corso',sha:'44ba095a13fc4a1029215f8249b2d94904ededc87ecf8cf748867276a47cf227'};
-const musicR1={release:'DSO-R1-MOCKUP',version:'R1',row:'MUSIC-R1',label:'R1 · Mockup da approvare',path:'mockup',sha:'bdad161f00eee943cb675fbb147bebebdf2568edf0ca278642f83e5e2ff44a6c'};
+const musicR1={release:'DSO-R1-MOCKUP',version:'R1',row:'MUSIC-R1',label:'R1 · Mockup',path:'mockup',sha:'bdad161f00eee943cb675fbb147bebebdf2568edf0ca278642f83e5e2ff44a6c'};
 const edition=()=>{if(musicRoute())return location.hash.replace(/\/$/,'').endsWith('/mockup')?musicR1:music;const h=location.hash.replace(/\/$/,'');return h.endsWith('/direzioni')?creative:h.endsWith('/x1-arte-02')?art2:h.endsWith('/fable-b1')?b1:h.endsWith('/fable')?fable:h.endsWith('/app')?pv:h.endsWith('/x1')?x1:art;};
 let selected, fableTarget=null;
 const fNames={promessa:'01 · Promessa', 'come-funziona':'02 · Come funziona',prova:'03 · Prova il timbro',nome:'04 · Nome',abitudine:'05 · Prima abitudine',piano:'06 · Piano e frequenza',oggi:'07 · Abitudini / Oggi',calendario:'08 · Calendario'};
@@ -259,6 +259,22 @@ async function loadMusicR1(id){
  const csp="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'";
  return makeURL(html.replace(/<html lang="it">/,'<html lang="it"><head><meta http-equiv="Content-Security-Policy" content="'+csp+'">'),'text/html;charset=utf-8');
 }
+function groupEditions(rows,build){
+ const menu=el('edition'),history=document.createElement('optgroup');
+ history.label='Storico';
+ const list=isMusic(build)?[musicR1,music]:[art2,creative,b1,art,x1,fable,pv];
+ const visible=[];
+ for(const b of list){
+  const records=rows.filter(r=>r.Progetto===b.row&&r.Edizione===b.release);
+  const guide=records.length===1&&window.CortexReview.reviewGuide(records[0],b.release,address(b));
+  const prefix=guide?.role==='base'?'App di base · ':guide?.role==='archive'?'Storico · ':'';
+  const option=new Option(prefix+b.label,b.path);
+  if(guide?.role==='archive')history.append(option);
+  else visible.push(option);
+ }
+ menu.replaceChildren(...visible,...(history.children.length?[history]:[]));
+ menu.value=build.path;
+}
 async function openCourse(force=false){
  if(!route()||loadState==='loading'||sourceURL&&!force)return;
  if(!online()){
@@ -269,7 +285,7 @@ async function openCourse(force=false){
  loadState='loading';opening('Apro la copia privata dell’app…');set('location','Carico l’anteprima…');
  try{
   const rows=await X.readTab('REVISIONI_INDICE',true);
-  const build=selected;const a=rows.filter(v=>v.Progetto===build.row);
+  const build=selected;if(route()&&edition()===build)groupEditions(rows,build);const a=rows.filter(v=>v.Progetto===build.row);
   const v=a[0];
   if(a.length!==1||!v||v.Edizione!==build.release||!ID.test(v.Indice_Drive)||!ID.test(v.Cartella_audio))throw new Error('La revisione dell’app non è ancora configurata.');
   const payload=await ((build===creative||build===b1||build===fable)?loadFable(v.Indice_Drive,build):build===musicR1?loadMusicR1(v.Indice_Drive):loadHabitnik(v.Indice_Drive,(n,t,k)=>opening('Carico '+k+': '+n+'/'+t+' parti…'),build));

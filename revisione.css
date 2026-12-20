@@ -164,3 +164,8 @@ body:has(.cxr) .claude-go{display:none}
  .cxr-landing-focus{padding-bottom:86px}
  .cxr-landing-focus .cxr-review-dock{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:8;width:min(560px,calc(100vw - 32px));box-shadow:0 6px 22px #0003}
 }
+
+.cxr-catalog-copy details summary{display:list-item;cursor:pointer;line-height:1.5;padding:5px 0}
+.cxr-catalog-copy,.cxr-catalog-project h2,.cxr-catalog-history{overflow-wrap:anywhere}
+.cxr-catalog-actions .cxr-catalog-chip{white-space:normal}
+.cxr-catalog-actions .cxr-catalog-chip.base{background:#dcf2ee;color:#16463f}

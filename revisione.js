@@ -261,10 +261,9 @@ function versionMeta(v){
  const day=typeof v.date==='string'&&/^\d{4}-\d{2}-\d{2}/.test(v.date)?v.date.slice(0,10):'';
  const d=new Date(day+'T12:00:00Z');
  const validDay=day&&Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===day;
- const date=when?when[0]+': '+human(when[1]):validDay?human(day):'Data non registrata';
- const family=typeof v.label==='string'?/^(Astra|Fable|Opus)(?=$|\s|[·:])/i.exec(v.label.trim())?.[1]:'';
+ const date=when?when[0]+': '+dated(when[1]):validDay?human(day):'Data non registrata';
  const model=typeof pr.model==='string'?pr.model.trim().slice(0,100):'';
- return {date,timeKnown:!!when,model:model|| (family?'Famiglia '+family:'Modello non registrato')};
+ return {date,timeKnown:!!when,model:(model||'Modello non registrato')+' · sforzo '+(typeof pr.effort==='string'&&pr.effort.trim()?pr.effort.trim().slice(0,60):'non registrato')};
 }
 const safe=(u)=>{try {const x=new URL(u);return x.protocol==='https:'?x.href:'';}catch{return '';}};
 const pe=(v)=>Number.isFinite(v)&&v>=0;
@@ -311,7 +310,7 @@ const catalogFileDates=new Map();
 const catalogFile=(row,edition)=>privateIndex(row)&&edition===row.Edizione_privata?privateIndex(row):edition===review8Ed?row?.Revisione_R8:edition===conceptEd?row?.Concept_R72:edition===blockerEd?row?.Blocker_R7:row?.Indice_Drive;
 async function loadCatalogFileDates(epoch){
  if(!online())return;
- const ids=[...new Set(catalogProjects(index).flatMap(g=>[g.main,...g.more.filter(Boolean)]).map(it=>catalogFile(it.row,it.edition)).filter(id=>id&&iv.test(id)&&!catalogFileDates.has(id)))];
+ const ids=[...new Set(catalogProjects(index).flatMap(g=>[...g.visible,...g.archive]).map(it=>catalogFile(it.row,it.edition)).filter(id=>id&&iv.test(id)&&!catalogFileDates.has(id)))];
  await Promise.allSettled(ids.map(async id=>{
   const result=await X.call('Google Drive','get_review_file_date',{fileId:id},{cache:{staleTime:86400000,gcTime:86400000}});
   if(timedISO.test(result?.createdTime||'')&&Number.isFinite(Date.parse(result.createdTime)))catalogFileDates.set(id,result.createdTime);
@@ -319,20 +318,22 @@ async function loadCatalogFileDates(epoch){
  if(epoch!==request||parts()[1]||!reviewing())return;
  for(const el of document.querySelectorAll('[data-cxr-catalog-date]')){
   const row=index.find(r=>r.Progetto===el.dataset.cxrCatalogDate);
-  if(row)el.textContent=catalogTime(row,el.dataset.edition);
+  if(row)el.textContent=catalogTime(row,el.dataset.edition,el.dataset.route);
  }
 }
 const catalogVersion=(rows,id)=>rows.find(r=>r.Progetto===id);
-function catalogTime(row,release){
+const dated=t=>human(t)+(t.includes('T')?' · Europe/Berlin':'');
+function catalogTime(row,release,route){
+ const created=reviewGuide(row,release,route)?.created;
+ if(created)return 'Generata '+dated(created);
  const exact=String(row?.Data_creazione_revisione||'').split('|');
  const file=String(row?.Data_file_revisione||'').split('|');
  const fetched=catalogFileDates.get(catalogFile(row,release));
  for(const [entry,label] of [[exact,'Creata'],[file,'File creato']]){
-  if(entry[0]===release && /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:[\d.]+(?:Z|[+-]\d{2}:\d{2}))?$/.test(entry[1]||'') && Number.isFinite(Date.parse(entry[1])))return label+' '+human(entry[1]);
+  if(entry[0]===release && /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:[\d.]+(?:Z|[+-]\d{2}:\d{2}))?$/.test(entry[1]||'') && Number.isFinite(Date.parse(entry[1])))return label+' '+dated(entry[1]);
  }
- if(fetched)return 'File creato '+human(fetched);
- const ymd=release?.match(/(?:^|-)(20\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])(?:-|$)/);
- return ymd?'Data edizione: '+human(ymd.slice(1).join('-')):'Data non registrata';
+ if(fetched)return 'File creato '+dated(fetched);
+ return 'Data non registrata';
 }
 function catalogProjects(rows) {
  const row=id=>catalogVersion(rows,id), pick=(...ids)=>ids.map(row).find(Boolean);
@@ -342,42 +343,138 @@ function catalogProjects(rows) {
  const hName={'HAB-X1-ARTE-02':'App X1 · Arte 02','HAB-X1-ARTE':'App X1 · Arte 01','HAB-X1':'App X1 · C1','HAB':'App · Vista smartphone'};
  const nhEdition=privateIndex(n)?n.Edizione_privata:n?(iv.test(n.Revisione_R8||'')&&iv.test(n.Concept_R72||'')?review8Ed:iv.test(n.Concept_R72||'')?conceptEd:iv.test(n.Blocker_R7||'')?blockerEd:iv.test(n.Inquadratura||'')?framingEd:iv.test(n.Primo_piano||'')?muzzleEd:iv.test(n.Collaudo_Qualita||'')?qualityEd:iv.test(n.Tipografia_landing||'')?landingTypeEd:n.Edizione):'';
  const groups=[
-  {id:'HAB',name:'Habitnik', main:item(h,hName[h?.Progetto],url('HAB',hr[h?.Progetto]),null,'App da rivedere in formato smartphone'), more:[item(row('HAB-DIREZIONI'),'Direzioni creative A–D',url('HAB','direzioni'),null,'Confronto privato · scegli per schermata'),item(row('HAB-FABLE-B1'),'Prototipo Fable B1',url('HAB','fable-b1'),null,'Facoltativo · distinto dall’app')], archive:['HAB-X1-ARTE','HAB-X1','HAB','HAB-FABLE'].filter(x=>x!==h?.Progetto).map(id=>item(row(id),hName[id]||'Prototipo Fable · 15 dicembre',url('HAB',hr[id]||'fable')))},
+  {id:'HAB',name:'Habitnik', main:item(h,hName[h?.Progetto],url('HAB',hr[h?.Progetto]),null,'App in formato smartphone'), more:[item(row('HAB-DIREZIONI'),'Direzioni creative A–D',url('HAB','direzioni'),null,'Confronto privato'),item(row('HAB-FABLE-B1'),'Prototipo Fable B1',url('HAB','fable-b1'),null,'Prototipo distinto dall’app')], archive:['HAB-X1-ARTE','HAB-X1','HAB','HAB-FABLE'].filter(x=>x!==h?.Progetto).map(id=>item(row(id),hName[id]||'Prototipo Fable · 15 dicembre',url('HAB',hr[id]||'fable')))},
   {id:'LL',name:'Lean Up · Yellow Belt',main:item(l,'Corso · '+(l?.Progetto==='LL-C1-FABLE-R1'?'Fable R1':l?.Progetto==='LL-C1'?'C1':'V15'),url('LL','corso'),null,l?.Progetto==='LL-C1-FABLE-R1'?'12 lezioni · Per vedere le nuove immagini, apri Demo D → Dopo.':'12 lezioni'),more:[item(l,'Lab 4 · Revisione unica',url('LL','lab4'),null,'Lezione intera · Barra attuale e A–E · Commenti precedenti')],archive:[item(row('LL-LAB4-FASI'),'Lab 4 · Fasi integrate',url('LL','lab4-fasi'),null,'Mockup più recente · Orientamento, previsione e animazione'),item(row('LL-LAB4-MOCKUP'),'Lab 4 · Cinque mockup A–E',url('LL','lab4-mockup'),null,'7 schermate campione · Tutor al banco · Astra 6.3 Alto'),...['LL-C1','LL'].filter(x=>x!==l?.Progetto).map(id=>item(row(id),id==='LL'?'Corso V15':'Corso C1',url('LL','corso'),null,'Scegli questa edizione nel selettore del corso.'))]},
   {id:'MUSIC',name:'Dallo spartito all’orecchio',main:item(m,'Corso · C1',url('MUSIC','corso'),null,'Percorso e ascolto'),more:[item(row('MUSIC-R1'),'Mockup dello spartito · R1',url('MUSIC','mockup'),null,'Facoltativo · proposta grafica')],archive:[]},
   {id:'NH',name:'BALÆN',main:item(n,privateIndex(n)?'Revisione privata · '+nhEdition:nhEdition===review8Ed?review8Caption:nhEdition===conceptEd?conceptCaption:nhEdition===blockerEd?'R7 · Blocker a vista':'Revisione del progetto',url('NH','landing'),nhEdition,privateIndex(n)?'Confronto con la versione precedente':nhEdition===review8Ed?'Confronto con R7.2 · G09 e G16 richiedono riprese':nhEdition===conceptEd?'Revisione privata · G09 richiede ancora una ripresa reale':nhEdition===blockerEd?'Versione di lavoro · contiene elementi ancora da completare':'Landing, Instagram e reel'),more:[],links:n?[['Landing',url('NH','landing')],['Instagram e reel',url('NH','social')]]:[],archiveHtml:n?deliveryLink(n)+(iv.test(n.Pacchetto_R61||'')?'<a class="btn" href="'+url('NH','r6')+'">R6 · Consegna originale di Claude</a>':''):''}
  ];
  const known=/^(?:NH|LL|HAB|MUSIC)(?:-|$)/;
  for(const r of rows.filter(x=>!known.test(x.Progetto)))groups.push({id:r.Progetto,name:r.Titolo||r.Progetto,main:item(r,r.Titolo||r.Progetto,projectReview(r.Progetto)),more:[],archive:[]});
- return groups.filter(g=>g.main);
+ return classifyCatalog(groups.filter(g=>g.main||g.more.some(Boolean)||g.archive?.some(Boolean)));
 }
+// Optional private instructions. Only an exact edition and existing route can match.
+// The sheet never supplies a URL, markup, an engine name by inference or a note key.
+function reviewGuide(row,edition,route){
+ if(!row||!edition||!route||typeof row.Guida_revisione!=='string'||row.Guida_revisione.length>16000)return null;
+ try{
+  const list=JSON.parse(row.Guida_revisione);
+  if(!Array.isArray(list)||list.length>30)return null;
+  const matches=list.filter(q=>q?.edition===edition&&q.route===route);
+  if(matches.length!==1)return null;
+  const q=matches[0];
+  if(!['active','base','archive','reference','comparison','unknown'].includes(q.role))return null;
+  if(q.open!==undefined&&typeof q.open!=='boolean')return null;
+  if(q.role==='archive'&&q.open===undefined)return null;
+  const clean=(v,n=180)=>typeof v==='string'?v.trim().slice(0,n):'';
+  const role=q.open===true?'active':q.role;
+  const note=role==='active'&&q.role!=='active'?'Decisione riaperta. Verifica la domanda aggiornata.':clean(q.note,300);
+  if(role==='active'&&!note)return null;
+  const by=Array.isArray(q.by)?q.by.slice(0,8).filter(p=>p&&typeof p==='object').map(p=>[clean(p.job,50)||'Generazione','Modello '+(clean(p.model,90)||'non registrato'),'sforzo '+(clean(p.effort,40)||'non registrato')].join(' · ')):[];
+  const created=clean(q.created,40);
+  return {role,note,short:clean(q.short,32),source:clean(q.source),by,group:clean(q.group,90),created:timedISO.test(created)&&Number.isFinite(Date.parse(created))?created:''};
+ }catch{return null;}
+}
+const guideOrder={active:0,unknown:1,base:2,comparison:3,reference:3,archive:4};
+function classifyCatalog(groups){
+ const buckets=new Map(groups.map(g=>[g.id,{...g,visible:[],archive:[]}]));
+ for(const g of groups){
+  for(const it of [g.main,...g.more,...(g.archive||[])].filter(Boolean)){
+   it.project=g.id;
+   const guide=reviewGuide(it.row,it.edition,it.route);
+   it.guide=guide;
+   // Preserve explicitly archived legacy entries. Never hide another by age.
+   it.role=guide?.role||(g.archive?.includes(it)&&!it.row.Guida_revisione?'archive':'unknown');
+   const target=['active','archive'].includes(it.role)&&buckets.get(guide?.group)||buckets.get(g.id);
+   (it.role==='archive'?target.archive:target.visible).push(it);
+  }
+ }
+ const result=[];
+ for(const g of buckets.values()){
+  if(!g.visible.length&&!g.archive.length&&!g.archiveHtml)continue;
+  g.visible.sort((a,b)=>guideOrder[a.role]-guideOrder[b.role]);
+  const current=g.visible.filter(it=>it.role==='active');
+  if(current.length===1&&current[0].project!==g.id&&current[0].route===url(current[0].project,'landing')){
+   g.archive.unshift(...g.visible.filter(it=>it.role==='comparison'));
+   g.visible=g.visible.filter(it=>it.role!=='comparison');
+   if(g.links?.length)g.links=[['Instagram e reel',url(current[0].project,'social')]];
+  }
+  [g.main,...g.more]=g.visible;
+  result.push(g);
+ }
+ return result;
+}
+const roleLabel={active:'Revisione attiva',unknown:'Stato da verificare',base:'App di base',archive:'Storico',reference:'Consultazione',comparison:'Confronto'};
 function catalogState(g,it,done){
- const key=editionKey(g.id,it.edition);
- if(it.edition&&done.has(key))return ['Revisione conclusa','done'];
- if(it.edition&&catalogNotes.has(key))return ['Commentato','notes'];
- return it.edition&&catalogNotesVerified&&online()?['Da rivedere','new']:['Stato non verificato','unknown'];
+ const key=editionKey(it.project,it.edition);
+ const active=it.role==='active';
+ const commented=!!it.edition&&catalogNotes.has(key);
+ const local=active&&done.has(key);
+ const status=local?'Conclusa qui':commented?'Commentato':active&&catalogNotesVerified&&online()?'Da rivedere':'';
+ const style=local?'done':commented?'notes':status?'new':it.role;
+ return [status,style,commented];
 }
-function catalogCard(g,it,done,opts={}){
- const [state,style]=catalogState(g,it,done);
- const key=editionKey(g.id,it.edition);
- const edit=!opts.history&&it.edition&&!it.row.offline;
- return '<div class="cxr-catalog-entry'+(opts.primary?' is-primary':'')+'"><div class="cxr-catalog-copy"><b>'+e(it.name||g.name)+'</b><p class="cxr-catalog-meta">'+(it.edition?'<span>'+e(it.edition)+'</span>':'')+'<span data-cxr-catalog-date="'+e(it.row.Progetto)+'" data-edition="'+e(it.edition||'')+'">'+e(catalogTime(it.row,it.edition))+'</span></p>'+(it.extra?'<p class="sub">'+e(it.extra)+'</p>':'')+(it.row.offline?'<p class="sub">Copia su questo dispositivo</p>':'')+'</div><div class="cxr-catalog-actions"><span class="cxr-catalog-chip '+style+'">'+state+'</span><a class="btn'+(opts.primary?' cxr-catalog-open':'')+'" href="'+it.route+'">'+(opts.primary?'Apri revisione':'Apri')+'</a>'+(edit&&['notes','done'].includes(style)?'<button type="button" class="cxr-catalog-mark" data-catalog-edition="'+e(key)+'" title="Vale solo su questo dispositivo">'+(style==='done'?'Riapri revisione':'Segna conclusa')+'</button>':'')+'</div></div>';
+function disclosure(id){
+ const key='cxr-disclosure-'+id;
+ return ' id="'+e(key)+'"'+(document.getElementById(key)?.open?' open':'');
+}
+function catalogCard(g,it,done,primary=false){
+ const [state,style,commented]=catalogState(g,it,done);
+ const key=editionKey(it.project,it.edition);
+ const edit=it.role==='active'&&it.edition&&!it.row.offline&&['notes','done'].includes(style);
+ const guide=it.guide;
+ const note=guide?.note||(!it.row.Guida_revisione&&it.extra)||'';
+ const by=guide?.by.length?guide.by:['Modello non registrato · sforzo non registrato'];
+ const label=it.role==='base'?'Apri app':it.role==='active'&&style!=='done'?'Apri revisione':'Apri';
+ const comment=commented&&style==='done'?' · Commentato':'';
+ const role=it.role==='active'&&style==='new'?'Da rivedere':roleLabel[it.role];
+ return '<div class="cxr-catalog-entry'+(primary?' is-primary':'')+'"><div class="cxr-catalog-copy"><b>'+e(it.name||g.name)+'</b>'
+  +(note?'<p class="sub">'+e(note)+'</p>':'')
+  +'<details'+disclosure(it.project+'/'+it.edition+'/'+it.route)+'><summary class="cxr-catalog-meta">'+e(it.edition||'Edizione non registrata')+' · Origine e data</summary>'
+  +'<p class="sub" data-cxr-catalog-date="'+e(it.row.Progetto)+'" data-edition="'+e(it.edition||'')+'" data-route="'+e(it.route)+'">'+e(catalogTime(it.row,it.edition,it.route))+'</p>'
+  +'<p class="sub">Origine · '+e(guide?.source||'non registrata')+'</p>'+by.map(s=>'<p class="sub">'+e(s)+'</p>').join('')+'</details>'
+  +(it.row.offline?'<p class="sub">Copia su questo dispositivo</p>':'')+'</div>'
+  +'<div class="cxr-catalog-actions"><span class="cxr-catalog-chip '+(style==='new'?'new':it.role)+'">'+role+'</span>'
+  +(state&&state!==role?'<span class="cxr-catalog-chip '+style+'">'+state+comment+'</span>':'')
+  +'<a class="btn'+(primary?' cxr-catalog-open':'')+'" href="'+e(it.route)+'">'+label+'</a>'
+  +(edit?'<button type="button" class="cxr-catalog-mark" data-catalog-edition="'+e(key)+'" title="Vale solo su questo dispositivo">'+(style==='done'?'Riapri revisione':'Segna conclusa')+'</button>':'')+'</div></div>';
 }
 function catalogView(){
  const done=catalogDone();
  const groups=catalogProjects(index);
- const rank=g=>({new:0,notes:1,unknown:2,done:3})[catalogState(g,g.main,done)[1]];
+ const rank=g=>Math.min(10,...g.visible.map(it=>catalogState(g,it,done)[1]==='done'?5:guideOrder[it.role]));
  groups.sort((a,b)=>rank(a)-rank(b));
- return '<div class="cxr-catalog"><p class="sub">Una scheda per progetto. Apri la revisione corrente o consulta le versioni precedenti.</p>'+(!catalogNotesVerified||!online()?'<p class="sub">I commenti sincronizzati non sono al momento verificabili.</p>':'')+(groups.map(g=>{
-  const others=g.more.filter(Boolean), history=(g.archive||[]).filter(Boolean);
-  return '<section class="card cxr-catalog-project" aria-labelledby="cxr-catalog-'+e(g.id)+'"><h2 id="cxr-catalog-'+e(g.id)+'">'+e(g.name)+'</h2>'+catalogCard(g,g.main,done,{primary:true})+(g.links?.length?'<nav class="cxr-catalog-links" aria-label="Sezioni di '+e(g.name)+'">'+g.links.map(([label,href])=>'<a href="'+href+'">'+e(label)+'</a>').join('')+'</nav>':'')+others.map(it=>catalogCard(g,it,done)).join('')+(history.length||g.archiveHtml?'<details class="cxr-catalog-history"><summary>Versioni precedenti e archivio</summary>'+history.map(it=>catalogCard(g,it,done,{history:true})).join('')+(g.archiveHtml||'')+'</details>':'')+'</section>';
- }).join('')||'<p class="sub">Nessuna revisione disponibile. Se sei offline, apri Cortex online per aggiornare l’indice.</p>')+'<p class="sub">Commentato indica almeno un commento su quella versione. Le revisioni che segni concluse restano tali su questo dispositivo.</p></div>';
+ return '<div class="cxr-catalog"><p class="sub">Prima le decisioni aperte. Commentato non significa approvato.</p>'+(!catalogNotesVerified||!online()?'<p class="sub">I commenti sincronizzati non sono al momento verificabili.</p>':'')+(groups.map(g=>{
+  const links=g.links?.length?'<nav class="cxr-catalog-links" aria-label="Sezioni di '+e(g.name)+'">'+g.links.map(([label,href])=>'<a href="'+e(href)+'">'+e(label)+'</a>').join('')+'</nav>':'';
+  return '<section class="card cxr-catalog-project" aria-labelledby="cxr-catalog-'+e(g.id)+'"><h2 id="cxr-catalog-'+e(g.id)+'">'+e(g.name)+'</h2>'
+   +g.visible.map(it=>catalogCard(g,it,done,it===g.main)).join('')+(g.main?links:'')
+   +(g.archive.length||g.archiveHtml?'<details class="cxr-catalog-history"'+disclosure(g.id)+'><summary>Storico'+(g.archive.some(it=>it.role==='comparison')?' e confronto':'')+' · '+e(g.name)+'</summary>'+g.archive.map(it=>catalogCard(g,it,done)).join('')+(!g.main?links:'')+(g.archiveHtml||'')+'</details>':'')+'</section>';
+ }).join('')||'<p class="sub">Nessuna revisione disponibile. Se sei offline, apri Cortex online per aggiornare l’indice.</p>')+'<p class="sub">La chiusura manuale vale solo su questo dispositivo.</p></div>';
 }
+let pendingProjectIndex;
+function updateReviewLink(){
+ const link=document.querySelector('.ptabs [data-cxr-project]');
+ if(!link||!online()||link.dataset.resolved)return;
+ link.dataset.resolved='1';
+ // Only a uniquely active edition may replace the project link. Existing
+ // deep links still open the original material, including its comments.
+ if(!pendingProjectIndex)pendingProjectIndex=reviewIndexRows().finally(()=>{pendingProjectIndex=null;});
+ pendingProjectIndex.then(rows=>{
+  if(!link.isConnected)return;
+  const valid=rows.filter(r=>iv.test(r.Progetto)&&iv.test(r.Indice_Drive)&&iv.test(r.Cartella_audio));
+  const group=catalogProjects(valid).find(g=>g.id===link.dataset.cxrProject);
+  const current=group?.visible.filter(it=>it.role==='active');
+  if(current?.length!==1)return;
+  link.href=current[0].route;
+  const short=current[0].guide?.short;
+  if(short)link.textContent='Revisione · '+short;
+ }).catch(()=>{}); // The catalog remains the fallback.
+}
+
 document.addEventListener('click',ev=>{
  const b=ev.target.closest?.('[data-catalog-edition]');
  if(!b||parts()[1])return;
  const key=b.dataset.catalogEdition;
- if(!catalogProjects(index).some(g=>[g.main,...g.more.filter(Boolean)].some(it=>it.edition&&editionKey(g.id,it.edition)===key)))return;
+ if(!catalogProjects(index).some(g=>g.visible.some(it=>it.edition&&editionKey(it.project,it.edition)===key)))return;
  const done=catalogDone();
  if(done.has(key))done.delete(key);else done.add(key);
  try{localStorage.setItem(catalogStatusKey,JSON.stringify([...done]));}
@@ -1146,7 +1243,7 @@ window.addEventListener('online',()=>{if(reviewing()){
 }});
 window.addEventListener('offline',()=>{if(reviewing()){stale=true;rerender();}});
 let last=0;
-function after(){window.CortexBalaenR6?.after();if(isBalaenR6())return;if(isHabitApp()||isMusicReview()){window.CortexHabitReview?.after();return;}if(isLeanCourse()){window.CortexLeanReview?.after();return;}if(!reviewing())return;loadVisibleLandingMotion();queueMicrotask(enterPrototype);if(online()&&Date.now()-last>1000&&(!index.length||stale)){last=Date.now();if(!checking)select(true).catch(()=>{});} }
+function after(){updateReviewLink();window.CortexBalaenR6?.after();if(isBalaenR6())return;if(isHabitApp()||isMusicReview()){window.CortexHabitReview?.after();return;}if(isLeanCourse()){window.CortexLeanReview?.after();return;}if(!reviewing())return;loadVisibleLandingMotion();queueMicrotask(enterPrototype);if(online()&&Date.now()-last>1000&&(!index.length||stale)){last=Date.now();if(!checking)select(true).catch(()=>{});} }
 const privateReview=(project,kind)=>({
  async add(n){
   if(n.project!==project||n.kind!==kind||!iv.test(n.audioFolder)||!iv.test(n.release)||!iv.test(n.item)||!n.text?.trim()&&!n.audio?.size)throw new Error('Riferimento alla lezione non valido.');
@@ -1171,7 +1268,7 @@ const privateReview=(project,kind)=>({
  sync
 });
 const lean=privateReview('LL','course'),habit=privateReview('HAB','app'),music=privateReview('MUSIC','app'),balaenR6=privateReview('NH','r6');
-window.CortexReview={view,after,lean,habit,music,balaenR6,recording:()=>!!take||pending,init:()=>{if(reviewing())routeUpdate();}};
+window.CortexReview={reviewGuide,view,after,lean,habit,music,balaenR6,recording:()=>!!take||pending,init:()=>{if(reviewing())routeUpdate();}};
 window.CortexReview.init();
 })();
 
