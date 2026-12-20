@@ -18,12 +18,12 @@ function validPreview(p){
 function landingInfo(c,v){
  if(archive?.data.release!=='BALAEN-C1-R4-PRIVATA'||c.pid!=='NH'||c.item?.kind!=='landing'||!Object.hasOwn(landingSections,c.item.id)||!v)return null;
  if(archive?.landingCandidate?.version===v.id&&validPreview(archive.landingCandidate.preview))return archive.landingCandidate.preview;
- if((c.item.id==='L01'||['r64-landing-type','r65-qualita','r66-muso','r67-ritaglio','r7-blocker','r72-concept',review8Version].includes(v.id))&&validPreview(v.whalePreview))return v.whalePreview;
+ if((v.privateReview||c.item.id==='L01'||['r64-landing-type','r65-qualita','r66-muso','r67-ritaglio','r7-blocker','r72-concept',review8Version].includes(v.id))&&validPreview(v.whalePreview))return v.whalePreview;
  if(v.id==='opus-r4-18dic'&&iv.test(archive.previewId||''))return {id:archive.previewId,bytes:3262880,sha:'8a86b638e90e2f859e66dd8bdd6ddb6392dc41ef762f13a7505823dc86650957'};
  return null;
 }
 function landingFrame(c,v,pane){
- const hash=[conceptVersion,review8Version].includes(v?.id)&&c.item.id==='L06'?'goal':landingSections[c.item.id];
+ const hash=v.privateReview?v.anchor:[conceptVersion,review8Version].includes(v?.id)&&c.item.id==='L06'?'goal':landingSections[c.item.id];
  const info=landingInfo(c,v);
  const asset=info&&landingAssets.get(info.id);
  return asset&&wantsLandingMotion(c,v,pane)?asset+'#'+hash:'';
@@ -179,6 +179,46 @@ function addReview8(base,raw){
  if(pos>=0&&items.some(i=>i.id==='G06')){const [p]=items.splice(pos,1);items.splice(items.findIndex(i=>i.id==='G06')+1,0,p);}
  return {...base,items};
 }
+function privateIndex(row){
+ return row?.Progetto==='NH'&&iv.test(row.Revisione_R8||'')&&iv.test(row.Concept_R72||'')&&iv.test(row.Edizione_privata||'')&&iv.test(row.Revisione_privata||'')?row.Revisione_privata:'';
+}
+function addPrivateReview(base,raw,edition){
+ const d=JSON.parse(raw), fail=()=>{throw Error('Indice privato non valido')};
+ const valid=(s,max)=>typeof s==='string'&&s.length>0&&s.length<=max;
+ if(!iv.test(edition||'')||d?.release!==edition||d.schema!==1||d.project!==base.project||
+    d.base!==base.release||d.prior!==review8Ed||!iv.test(d.version||'')||!validPreview(d.preview)||
+    !valid(d.caption,90)||!/^\d{4}-\d{2}-\d{2}$/.test(d.date))fail();
+ const rows=['landing','posts','reels'].flatMap(group=>Object.entries(d[group]).map(([id,data])=>({id,group,data})));
+ if(new Set(rows.map(r=>r.id)).size!==rows.length||!Object.keys(landingSections).every(id=>Object.hasOwn(d.landing,id)))fail();
+ const items=base.items.slice();
+ for(const {id,group,data} of rows){
+  const n=items.findIndex(i=>i.id===id),i=items[n],prior=i?.versions.find(v=>v.id===i.latest);
+  if(!prior||![review8Version,conceptVersion].includes(i.latest)||i.versions.some(v=>v.id===d.version||v.edition===edition)||
+     group!==({landing:'landing',post:'posts',reel:'reels'})[i.kind])fail();
+  const v={id:d.version,edition,privateReview:true,previous:prior.id,label:d.caption,date:d.date,provenance:{model:'Concept · revisione privata'}};
+  if(i.kind==='landing'){
+   if(!iv.test(data.anchor||'')||!valid(data.title,120)||!['320','390','1440'].every(k=>img(data.sizes?.[k])))fail();
+   v.anchor=data.anchor;v.whalePreview=d.preview;v.sizes=data.sizes;
+  }else{
+   const reel=i.kind==='reel',pieces=reel?data.pieces:data;
+   if(!Array.isArray(pieces)||!pieces.length||pieces.length>16||new Set(pieces.map(p=>p.id)).size!==pieces.length)fail();
+   v.pieces=reel?[]:prior.pieces.slice();
+   v.startPiece=pieces[0].id;
+   for(const p of pieces){
+    if(!iv.test(p.id||'')||!valid(p.label,100)||!img(p.image)||(p.video&&(!reel||!iv.test(p.video))))fail();
+    const piece={id:p.id,label:p.label,image:p.image,video:p.video||''};
+    const index=v.pieces.findIndex(x=>x.id===p.id);
+    if(index<0)v.pieces.push(piece);else v.pieces[index]=piece;
+   }
+   if(reel){
+    if(v.startPiece!=='foglio'||!valid(data.status,180)||!iv.test(data.video||prior.video||''))fail();
+    v.video=data.video||prior.video;v.videoPart=v.startPiece;v.label+=' · '+data.status;
+   }
+  }
+  items[n]={...i,title:i.kind==='landing'?data.title:i.title,latest:v.id,versions:[...i.versions,v]};
+ }
+ return {...base,items,privateCaption:d.caption};
+}
 function review8List(v,part){
  if(v.id!==review8Version)return '';
  const lines=v.changes.filter(c=>!part||c.part===part.id);
@@ -238,7 +278,20 @@ function parse(raw){
  if(new Set(a.items.map(i=>i.id)).size!==a.items.length)throw new Error('Ci sono contenuti duplicati.');
  return a;
 }
-async function readIndex(){index=(await X.readTab('REVISIONI_INDICE',true)).filter(x=>iv.test(x.Progetto)&&iv.test(x.Indice_Drive)&&iv.test(x.Cartella_audio));}
+async function reviewIndexRows(){
+ const result=await X.call('Google Sheets','get_values',{spreadsheetId:X.SHEET,range:'REVISIONI_INDICE!A:Z'},{cache:false});
+ const [headers=[],...rows]=result?.values||[];
+ return rows.map((cells,index)=>{
+  const row={_row:index+2};
+  headers.forEach((name,j)=>{if(name)row[name]=cells[j]??'';});
+  if(row.Progetto==='NH'&&headers[21]==='Revisione_R8'&&!headers[22]&&!headers[23]&&!Object.hasOwn(row,'Revisione_privata')&&!Object.hasOwn(row,'Edizione_privata')){
+   row.Revisione_privata=cells[22]||'';
+   row.Edizione_privata=cells[23]||'';
+  }
+  return row;
+ });
+}
+async function readIndex(){index=(await reviewIndexRows()).filter(x=>iv.test(x.Progetto)&&iv.test(x.Indice_Drive)&&iv.test(x.Cartella_audio));}
 const isLeanCourse=()=>/^#revisione\/LL(?:\/(?:corso|landing|lab4-mockup|lab4-fasi|lab4))?\/?$/.test(location.hash);
 const isHabitApp=()=>/^#revisione\/HAB(?:\/(?:app|landing|fable|x1|x1-arte|x1-arte-02|fable-b1))?\/?$/.test(location.hash);
 const isMusicReview=()=>/^#revisione\/MUSIC(?:\/(?:corso|landing|mockup))?\/?$/.test(location.hash);
@@ -255,7 +308,7 @@ function catalogDone(){
 const editionKey=(project,release)=>project+'/'+release;
 let catalogNotes=new Set(), catalogNotesVerified=false;
 const catalogFileDates=new Map();
-const catalogFile=(row,edition)=>edition===review8Ed?row?.Revisione_R8:edition===conceptEd?row?.Concept_R72:edition===blockerEd?row?.Blocker_R7:row?.Indice_Drive;
+const catalogFile=(row,edition)=>privateIndex(row)&&edition===row.Edizione_privata?privateIndex(row):edition===review8Ed?row?.Revisione_R8:edition===conceptEd?row?.Concept_R72:edition===blockerEd?row?.Blocker_R7:row?.Indice_Drive;
 async function loadCatalogFileDates(epoch){
  if(!online())return;
  const ids=[...new Set(catalogProjects(index).flatMap(g=>[g.main,...g.more.filter(Boolean)]).map(it=>catalogFile(it.row,it.edition)).filter(id=>id&&iv.test(id)&&!catalogFileDates.has(id)))];
@@ -287,12 +340,12 @@ function catalogProjects(rows) {
  const h=pick('HAB-X1-ARTE-02','HAB-X1-ARTE','HAB-X1','HAB'), l=pick('LL-C1-FABLE-R1','LL-C1','LL'), n=row('NH'), m=row('MUSIC');
  const hr={'HAB-X1-ARTE-02':'x1-arte-02','HAB-X1-ARTE':'x1-arte','HAB-X1':'x1','HAB':'app'};
  const hName={'HAB-X1-ARTE-02':'App X1 · Arte 02','HAB-X1-ARTE':'App X1 · Arte 01','HAB-X1':'App X1 · C1','HAB':'App · Vista smartphone'};
- const nhEdition=n?(iv.test(n.Revisione_R8||'')&&iv.test(n.Concept_R72||'')?review8Ed:iv.test(n.Concept_R72||'')?conceptEd:iv.test(n.Blocker_R7||'')?blockerEd:iv.test(n.Inquadratura||'')?framingEd:iv.test(n.Primo_piano||'')?muzzleEd:iv.test(n.Collaudo_Qualita||'')?qualityEd:iv.test(n.Tipografia_landing||'')?landingTypeEd:n.Edizione):'';
+ const nhEdition=privateIndex(n)?n.Edizione_privata:n?(iv.test(n.Revisione_R8||'')&&iv.test(n.Concept_R72||'')?review8Ed:iv.test(n.Concept_R72||'')?conceptEd:iv.test(n.Blocker_R7||'')?blockerEd:iv.test(n.Inquadratura||'')?framingEd:iv.test(n.Primo_piano||'')?muzzleEd:iv.test(n.Collaudo_Qualita||'')?qualityEd:iv.test(n.Tipografia_landing||'')?landingTypeEd:n.Edizione):'';
  const groups=[
   {id:'HAB',name:'Habitnik', main:item(h,hName[h?.Progetto],url('HAB',hr[h?.Progetto]),null,'App da rivedere in formato smartphone'), more:[item(row('HAB-FABLE-B1'),'Prototipo Fable B1',url('HAB','fable-b1'),null,'Facoltativo · distinto dall’app')], archive:['HAB-X1-ARTE','HAB-X1','HAB','HAB-FABLE'].filter(x=>x!==h?.Progetto).map(id=>item(row(id),hName[id]||'Prototipo Fable · 15 dicembre',url('HAB',hr[id]||'fable')))},
   {id:'LL',name:'Lean Up · Yellow Belt',main:item(l,'Corso · '+(l?.Progetto==='LL-C1-FABLE-R1'?'Fable R1':l?.Progetto==='LL-C1'?'C1':'V15'),url('LL','corso'),null,l?.Progetto==='LL-C1-FABLE-R1'?'12 lezioni · Per vedere le nuove immagini, apri Demo D → Dopo.':'12 lezioni'),more:[item(l,'Lab 4 · Revisione unica',url('LL','lab4'),null,'Lezione intera · Barra attuale e A–E · Commenti precedenti')],archive:[item(row('LL-LAB4-FASI'),'Lab 4 · Fasi integrate',url('LL','lab4-fasi'),null,'Mockup più recente · Orientamento, previsione e animazione'),item(row('LL-LAB4-MOCKUP'),'Lab 4 · Cinque mockup A–E',url('LL','lab4-mockup'),null,'7 schermate campione · Tutor al banco · Astra 6.3 Alto'),...['LL-C1','LL'].filter(x=>x!==l?.Progetto).map(id=>item(row(id),id==='LL'?'Corso V15':'Corso C1',url('LL','corso'),null,'Scegli questa edizione nel selettore del corso.'))]},
   {id:'MUSIC',name:'Dallo spartito all’orecchio',main:item(m,'Corso · C1',url('MUSIC','corso'),null,'Percorso e ascolto'),more:[item(row('MUSIC-R1'),'Mockup dello spartito · R1',url('MUSIC','mockup'),null,'Facoltativo · proposta grafica')],archive:[]},
-  {id:'NH',name:'BALÆN',main:item(n,nhEdition===review8Ed?review8Caption:nhEdition===conceptEd?conceptCaption:nhEdition===blockerEd?'R7 · Blocker a vista':'Revisione del progetto',url('NH','landing'),nhEdition,nhEdition===review8Ed?'Confronto con R7.2 · G09 e G16 richiedono riprese':nhEdition===conceptEd?'Revisione privata · G09 richiede ancora una ripresa reale':nhEdition===blockerEd?'Versione di lavoro · contiene elementi ancora da completare':'Landing, Instagram e reel'),more:[],links:n?[['Landing',url('NH','landing')],['Instagram e reel',url('NH','social')]]:[],archiveHtml:n?deliveryLink(n)+(iv.test(n.Pacchetto_R61||'')?'<a class="btn" href="'+url('NH','r6')+'">R6 · Consegna originale di Claude</a>':''):''}
+  {id:'NH',name:'BALÆN',main:item(n,privateIndex(n)?'Revisione privata · '+nhEdition:nhEdition===review8Ed?review8Caption:nhEdition===conceptEd?conceptCaption:nhEdition===blockerEd?'R7 · Blocker a vista':'Revisione del progetto',url('NH','landing'),nhEdition,privateIndex(n)?'Confronto con la versione precedente':nhEdition===review8Ed?'Confronto con R7.2 · G09 e G16 richiedono riprese':nhEdition===conceptEd?'Revisione privata · G09 richiede ancora una ripresa reale':nhEdition===blockerEd?'Versione di lavoro · contiene elementi ancora da completare':'Landing, Instagram e reel'),more:[],links:n?[['Landing',url('NH','landing')],['Instagram e reel',url('NH','social')]]:[],archiveHtml:n?deliveryLink(n)+(iv.test(n.Pacchetto_R61||'')?'<a class="btn" href="'+url('NH','r6')+'">R6 · Consegna originale di Claude</a>':''):''}
  ];
  const known=/^(?:NH|LL|HAB|MUSIC)(?:-|$)/;
  for(const r of rows.filter(x=>!known.test(x.Progetto)))groups.push({id:r.Progetto,name:r.Titolo||r.Progetto,main:item(r,r.Titolo||r.Progetto,projectReview(r.Progetto)),more:[],archive:[]});
@@ -344,7 +397,7 @@ async function select(force=false){
    archive=null;own='';index=local.map(x=>({Progetto:x.data.project,Titolo:x.data.name,Edizione:x.data.release,offline:true}));
    catalogNotes=new Set(queued.filter(n=>n.project&&n.release&&(n.text?.trim()||n.audio?.size||n.cloud)).map(n=>editionKey(n.project,n.release)));
    if(online()){
-    const results=await Promise.allSettled([X.readTab('REVISIONI_INDICE',true),X.readTab('REVISIONI_NOTE',true)]);if(epoch!==request)return;
+    const results=await Promise.allSettled([reviewIndexRows(),X.readTab('REVISIONI_NOTE',true)]);if(epoch!==request)return;
     const [indexes,notes]=results;
     if(indexes.status==='fulfilled')index=indexes.value.filter(x=>iv.test(x.Progetto)&&iv.test(x.Indice_Drive)&&iv.test(x.Cartella_audio));
     else msg='Indice online non disponibile. Mostro le eventuali copie locali.';
@@ -375,7 +428,8 @@ async function select(force=false){
     const qualityId=pid==='NH'&&iv.test(row.Collaudo_Qualita||'')?row.Collaudo_Qualita:'';
     const typeId=pid==='NH'&&iv.test(row.Tipografia_landing||'')?row.Tipografia_landing:'';
     const nextCandidateId=pid==='NH'&&iv.test(row.Candidata_Landing||'')?row.Candidata_Landing:'';
-    const changed=!c||(c.review8Id||'')!==review8Id||(c.conceptId||'')!==conceptId||c.fileId!==row.Indice_Drive||c.data.release!==row.Edizione||(c.blockerId||'')!==blockerId||(c.framingId||'')!==framingId||(c.muzzleId||'')!==muzzleId||(c.qualityId||'')!==qualityId||!!c.whaleId||!!c.approvedWhaleId||(c.landingTypeId||'')!==typeId||(c.candidateId||'')!==nextCandidateId;
+    const privateId=privateIndex(row);
+    const changed=!c||(c.privateId||'')!==privateId||(privateId&&c.privateEdition!==row.Edizione_privata)||(c.review8Id||'')!==review8Id||(c.conceptId||'')!==conceptId||c.fileId!==row.Indice_Drive||c.data.release!==row.Edizione||(c.blockerId||'')!==blockerId||(c.framingId||'')!==framingId||(c.muzzleId||'')!==muzzleId||(c.qualityId||'')!==qualityId||!!c.whaleId||!!c.approvedWhaleId||(c.landingTypeId||'')!==typeId||(c.candidateId||'')!==nextCandidateId;
     const data=changed?parse((await X.call('Google Drive','read_file_content',{fileId:row.Indice_Drive},{cache:false})).fileContent):c.data;
     if(epoch!==request||(take&&onTakeCard()))return;
     if(data.project!==pid||row.Edizione!==data.release)throw new Error('L’edizione in Drive non coincide con quella dichiarata.');
@@ -461,7 +515,17 @@ async function select(force=false){
      }catch{msg='R8 non disponibile. Mostro R7.2.';}
     }
     if(epoch!==request||(take&&onTakeCard()))return;
-    archive={data:combined,review8Id:mounted8,conceptId:mountedConcept,blockerId:mountedBlocker,framingId:mountedFraming,muzzleId:mountedMuzzle,qualityId:mountedQuality,landingTypeId:mountedType,fileId:row.Indice_Drive,audioFolder:row.Cartella_audio,previewId:iv.test(row.Anteprima_Drive)?row.Anteprima_Drive:'',landingCandidate,candidateId:landingCandidate?(landingCandidate===c?.landingCandidate?c.candidateId:augment):'',checked:Date.now(),offline:!!c};
+    let mountedPrivate=changed?'':c.privateId||'';
+    if(mounted8&&privateId&&changed){
+     try{
+      const blob=await X.call('Google Drive','get_media',{fileId:privateId},{cache:false});
+      if(!(blob instanceof Blob)||blob.size<1||blob.size>8*1024*1024)throw Error('Dimensione non valida');
+      combined=addPrivateReview(combined,await blob.text(),row.Edizione_privata);
+      mountedPrivate=privateId;
+     }catch{msg='Revisione privata non disponibile. Mostro la versione precedente.';}
+    }
+    if(epoch!==request||(take&&onTakeCard()))return;
+    archive={data:combined,privateId:mountedPrivate,privateEdition:mountedPrivate?row.Edizione_privata:'',review8Id:mounted8,conceptId:mountedConcept,blockerId:mountedBlocker,framingId:mountedFraming,muzzleId:mountedMuzzle,qualityId:mountedQuality,landingTypeId:mountedType,fileId:row.Indice_Drive,audioFolder:row.Cartella_audio,previewId:iv.test(row.Anteprima_Drive)?row.Anteprima_Drive:'',landingCandidate,candidateId:landingCandidate?(landingCandidate===c?.landingCandidate?c.candidateId:augment):'',checked:Date.now(),offline:!!c};
     if(c) try{await save('archives',pid,archive)}catch{archive.offline=false;msg='La copia offline non è stata aggiornata. Libera spazio e risalva.';}
     stale=false;
    } else {msg='Non c’è ancora un indice verificato per questo progetto.';}
@@ -476,7 +540,8 @@ function current(){
  if(!item||archive.data.project!==pid)return {};
  const key=pid+'/'+item.id;
  const r8=item.latest===review8Version&&item.versions.find(v=>v.id===review8Version);
- const s=selections.get(key)||{primary:item.latest,secondary:r8?conceptVersion:'',size:item.kind==='landing'?'390':'',piece:r8?r8.changes[0].part:''};
+ const currentPrivate=item.versions.find(v=>v.id===item.latest&&v.privateReview);
+ const s=selections.get(key)||{primary:item.latest,secondary:currentPrivate?currentPrivate.previous:r8?conceptVersion:'',size:item.kind==='landing'?'390':'',piece:currentPrivate?currentPrivate.startPiece||'':r8?r8.changes[0].part:''};
  const a=item.versions.find(v=>v.id===s.primary)||item.versions.find(v=>v.id===item.latest);
  const b=item.versions.find(v=>v.id===s.secondary);
  const pieces=a.pieces||[];
@@ -516,7 +581,7 @@ function renderVersion(v,c,primary){
  const previewText=inline?'Usa immagine statica':issue&&motion&&online()?'Riprova animazione':motion&&online()?'Usa immagine statica':'Mostra animazione';
  const previewStatus=inline?'':!motion?'':!online()?'Anteprima statica: collegati per caricare le animazioni.':issue?'Animazione non disponibile. L’immagine resta visibile.':'Carico l’anteprima animata…';
 
- const video=v.video&&(!v.videoPart||v.videoPart===part?.id)?v.video:'';
+ const video=(v.privateReview&&part?.video)||(v.video&&(!v.videoPart||v.videoPart===part?.id)?v.video:'');
  const noted=hasSavedNote(c.item.id,v.id,part?.id||'');
  return '<article class="card cxr-version'+(noted?' cxr-commented':'')+'" data-cxr-pane="'+(primary?'a':'b')+'" data-cxr-media-key="'+e(c.key+'|'+v.id)+'" '+(primary?'data-cxr-main':'')+'><div class="ch"><h3>'+(c.b?'<span class="cxr-pane-tag">'+(primary?'A':'B')+'</span> ':'')+e(v.label)+'</h3><span class="chip">'+e(v.id===c.item.latest?(stale?'Ultima nella copia':'Ultima registrata'):'Storico')+'</span>'+(noted?commentedFlag(part?'Tavola commentata':'Commentato'):'')+'</div>'
    +review8List(v,part)
@@ -641,7 +706,7 @@ function view(){
  const packing=offlineRuns.get(pid), packingHere=packing?.release===archive.data.release;
  const hasReels=archive.data.items.some(i=>i.kind==='reel'&&i.versions.some(v=>v.video));
  const packStatus=packingHere?'<p class="sub" role="status">'+e(packing.line)+'</p>':'';
- const controls='<div class="card cxr-meta"><div><b>'+e(archive.data.name)+' · '+e(archive.review8Id?review8Caption:archive.conceptId?conceptCaption:archive.blockerId?blockerCaption:archive.framingId?framingCaption:archive.muzzleId?muzzleCaption:archive.qualityId?qualityCaption:archive.data.release)+'</b><p class="sub">'+e(stale?'Copia salvata; non posso verificare se è l’ultima.':checking?'Controllo in corso.':'Indice verificato '+human(new Date(archive.checked).toISOString()))+'</p></div><div class="cxr-tools">'+bt('refresh','Controlla aggiornamenti')+(archive.offline?bt('clear','Rimuovi copia offline',packing?.running?'disabled':''):'')+bt('offline-all',packing?.running?'Download in corso…':hasReels?'Salva tutto per offline':'Salva per offline',packing?.running||!online()?'disabled':'')+(waiting?bt('sync','Sincronizza note'):'')+(!X.S.mcp&&navigator.onLine?bt('connect','Entra con Google'):'')+'</div>'+packStatus+'</div>';
+ const controls='<div class="card cxr-meta"><div><b>'+e(archive.data.name)+' · '+e(archive.privateId?archive.data.privateCaption:archive.review8Id?review8Caption:archive.conceptId?conceptCaption:archive.blockerId?blockerCaption:archive.framingId?framingCaption:archive.muzzleId?muzzleCaption:archive.qualityId?qualityCaption:archive.data.release)+'</b><p class="sub">'+e(stale?'Copia salvata; non posso verificare se è l’ultima.':checking?'Controllo in corso.':'Indice verificato '+human(new Date(archive.checked).toISOString()))+'</p></div><div class="cxr-tools">'+bt('refresh','Controlla aggiornamenti')+(archive.offline?bt('clear','Rimuovi copia offline',packing?.running?'disabled':''):'')+bt('offline-all',packing?.running?'Download in corso…':hasReels?'Salva tutto per offline':'Salva per offline',packing?.running||!online()?'disabled':'')+(waiting?bt('sync','Sincronizza note'):'')+(!X.S.mcp&&navigator.onLine?bt('connect','Entra con Google'):'')+'</div>'+packStatus+'</div>';
  if(c.item)return detailView(c,controls,info);
  const formatNav=cat==='social'?'<nav class="cxr-tools" aria-label="Instagram"><a href="'+url(pid,cat)+'" class="btn" '+(selected==='post'?'aria-current="page"':'')+'>Post e caroselli</a><a href="'+url(pid,cat,'reel')+'" class="btn" '+(selected==='reel'?'aria-current="page"':'')+'>Reel</a></nav>':'';
  const list=archive.data.items.filter(i=>i.kind===selected).map(i=>{
@@ -796,7 +861,10 @@ async function saveOfflineAll(){
  if(!archive||!online()||offlineRuns.get(own)?.running)return;
  const data=archive, project=own, release=data.data.release;
  const byId=new Map();
- for(const i of data.data.items)if(i.kind==='reel')for(const v of i.versions)if(v.video&&!byId.has(v.video))byId.set(v.video,i.title+' · '+v.label);
+ for(const i of data.data.items)if(i.kind==='reel')for(const v of i.versions){
+  if(v.video&&!byId.has(v.video))byId.set(v.video,i.title+' · '+v.label);
+  if(v.privateReview)for(const p of v.pieces)if(p.video&&!byId.has(p.video))byId.set(p.video,i.title+' · '+p.label);
+ }
  const total=byId.size;
  const run={release,running:true,line:'Preparo la copia offline…'};
  offlineRuns.set(project,run);
