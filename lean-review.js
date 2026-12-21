@@ -6,6 +6,7 @@ const route=()=>/^#revisione\/LL(?:\/(?:corso|landing|lab4-mockup|lab4-fasi|lab4
 const reviewMode=()=>location.hash==='#revisione/LL/lab4/'?'nav4':location.hash.replace(/\/$/,'').endsWith('/lab4-fasi')?'fasi':location.hash.replace(/\/$/,'').endsWith('/lab4-mockup')?'ae':location.hash.replace(/\/$/,'').endsWith('/lab4')?'unico':'corso';
 const reviewPath=mode=>'#revisione/LL/'+({nav4:'lab4/',corso:'corso',ae:'lab4-mockup',fasi:'lab4-fasi',unico:'lab4'}[mode]||'corso');
 const NAV4={row:'LL-LAB4-NAV4',release:'LEAN-YB-L4-NAV4-20261220',version:'LAB4-NAV4-G2',label:'Lab 4 · Quattro navigazioni',sha:'0134172f923832b4f83d6f7427b6a26ff9b9c4f6dcf2a95450b7f08745659e03'};
+const G2={row:'LL-LAB4-FASI-G2',release:'LEAN-YB-L4-FASI-G2-20261221',version:'FASI-G2',label:'Lab 4 · Fasi del laboratorio',sha:'fb23a181b01d6cca25c7289c9c73994e3dfad98ddd02472ad692a95569915837'};
 const inLab=mode=>mode==='unico'||mode==='nav4';
 const PHASE={row:'LL-LAB4-FASI',release:'LEAN-YB-L4-FASI-20261220',version:'LAB4-FASI-01',label:'Lab 4 · Fasi integrate',sha:'88b55d9b1ed97201bab8107adc92345f5e8f553784f02faf8a4a69f07bb4009a'};
 const MOCKUP={row:'LL-LAB4-MOCKUP',release:'LEAN-YB-L4-MOCKUP-20261219',version:'LAB4-ASTRA-AE',label:'Lab 4 · Cinque mockup A–E',sha:'8df4fb1a8649d881e022e9d349ba7ebfa77169d6034b856c622fdd79e352e0c6'};
@@ -64,9 +65,9 @@ function drawDirection(nav,t){
  (hdr.querySelector('.parte')||hdr.querySelector('.btn-corso')).after(box);
 }
 const isMock=mode=>mode==='nav4'||mode==='fasi'||mode==='ae';
-const isLabNote=n=>n.release===NAV4.release||n.release===PHASE.release||n.release===MOCKUP.release||
+const isLabNote=n=>n.release===G2.release||n.release===NAV4.release||n.release===PHASE.release||n.release===MOCKUP.release||
  /^YB-L0?4(?:-|$)/.test(n.item||'')||[n.references?.target,...(Array.isArray(n.references?.points)?n.references.points.map(p=>p?.target):[])].some(t=>['04','4'].includes(String(t?.lab)));
-const noteOrigin=n=>n.release===NAV4.release?NAV4.label:n.release===PHASE.release?'Prototipo Fasi integrate':n.release===MOCKUP.release?'Mockup A–E':EDITIONS[n.release]?.label||n.release||'Edizione non indicata';
+const noteOrigin=n=>n.release===G2.release?G2.label:n.release===NAV4.release?NAV4.label:n.release===PHASE.release?'Prototipo Fasi integrate':n.release===MOCKUP.release?'Mockup A–E':EDITIONS[n.release]?.label||n.release||'Edizione non indicata';
 function mockHtml(bytes,mode){
  const html=new TextDecoder().decode(bytes);
  const lock=`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">`;
@@ -139,14 +140,20 @@ const now=()=>performance.now();
 // Lab 4 only. The canonical R1 URL remains unchanged. The slash-ending URL
 // opens the private comparison in the same workspace, including after login.
 function activeNav(rows){
- const hits=rows.filter(r=>r.Progetto===NAV4.row);
+ const entries=[NAV4,G2].map(item=>navEntry(rows,item)).filter(Boolean);
+ const active=entries.filter(x=>x.role==='active');
+ if(active.length!==1||active[0].item===G2&&!entries.some(x=>x.item===NAV4&&x.role==='archive'))return null;
+ return {...active[0],archive:entries.some(x=>x.item===NAV4&&x.role==='archive')};
+}
+function navEntry(rows,item){
+ const hits=rows.filter(r=>r.Progetto===item.row);
  if(hits.length!==1)return null;
  const r=hits[0];
- if(r.Edizione!==NAV4.release||!ID.test(r.Indice_Drive)||!ID.test(r.Cartella_audio))return null;
+ if(r.Edizione!==item.release||!ID.test(r.Indice_Drive)||!ID.test(r.Cartella_audio))return null;
  try{
   const guides=JSON.parse(r.Guida_revisione);
-  const guide=guides.find(q=>q.edition===NAV4.release&&q.route===reviewPath('nav4')&&q.role==='active');
-  return guide&&typeof guide.note==='string'?guide:null;
+  const list=guides.filter(q=>q.edition===item.release&&q.route===reviewPath('nav4')&&['active','archive'].includes(q.role));
+  return list.length===1&&typeof list[0].note==='string'?{...list[0],item}:null;
  }catch{return null;}
 }
 async function labCard(){
@@ -161,7 +168,7 @@ async function labCard(){
   const add=(p,tag,css,value)=>{const el=document.createElement(tag);el.className=css;el.textContent=value;p.append(el);return el;};
   const card=document.createElement('div');card.className='cxr-catalog-entry';
   const copy=add(card,'div','cxr-catalog-copy','');
-  add(copy,'b','',NAV4.label);add(copy,'p','sub',guide.note.slice(0,300));
+  add(copy,'b','',guide.item.label);add(copy,'p','sub',guide.note.slice(0,300));
   const controls=add(card,'div','cxr-catalog-actions','');
   add(controls,'span','cxr-catalog-chip active','Revisione attiva');
   add(controls,'a','btn','Apri revisione').href=reviewPath('nav4');
@@ -173,10 +180,24 @@ if(view)new MutationObserver(labCard).observe(view,{childList:true,subtree:true}
 window.addEventListener('online',labCard);
 labCard();
 
+const isG2=()=>source?.release===G2.release;
+function g2Post(type,extra={}){
+ if(isG2())frame.contentWindow.postMessage({type,release:G2.release,...extra},'*');
+}
 function mount(){
  if(root)return;
  root=document.createElement('section');root.className='cxl';root.hidden=true;root.id='cxl-workspace';root.setAttribute('aria-label','Revisione del corso Lean Up');
  root.innerHTML=`
+ <style>
+ .cxl.g2 .cxl-controls{flex-wrap:nowrap;overflow-x:auto;gap:5px;padding:4px 6px}
+ .cxl.g2 .cxl-controls>*{flex-shrink:0;white-space:nowrap}
+ .cxl.g2 .cxl-controls :is(.btn,select){font-size:13px;min-height:34px;padding:4px 7px}
+ .cxl.g2 #cxl-toplabel,.cxl.g2.closed #cxl-status,.cxl.g2.closed:not(.busy) .cxl-controls,.cxl.g2.closed .cxl-controls>:not(#cxl-record,#cxl-clock){display:none}
+ .cxl.g2 #cxl-status{min-height:0;padding:2px 8px}
+ .cxl.g2 #cxl-edition{max-width:180px}
+ .cxl.g2.busy :is(#cxl-edition,#cxl-mode):disabled{display:none}
+ .cxl.g2 #cxl-location{flex:1 1 90px}
+ </style>
  <div class="cxl-controls" aria-label="Comandi della revisione">
   <a class="btn" id="cxl-back" href="#p-LL">← Progetto Lean-up</a><strong class="cxl-toplabel" id="cxl-toplabel">Revisione Lean Up</strong>
   <a class="btn" id="cxl-switch" href="#revisione/LL/lab4-mockup">Lab 4 · Cinque mockup</a>
@@ -215,7 +236,10 @@ function mount(){
   <ul id="cxl-list"></ul>
  </dialog>`;
  document.getElementById('view').after(root);
- frame=el('frame'); frame.addEventListener('load',tick);
+ frame=el('frame'); frame.addEventListener('load',()=>{
+  if(isG2()){g2Post('lean-review-connect');g2Post('lean-review-visible',{open:!root.classList.contains('closed')});}
+  tick();
+ });
  el('direction').replaceChildren(...directions.map((label,i)=>new Option((i?String.fromCharCode(64+i)+' · ':'')+label,String(i))));
  el('direction').value=String(direction);
  el('direction').onchange=()=>{
@@ -235,6 +259,7 @@ function mount(){
  el('next').onclick=()=>moveReviewPage('next');
  el('edition').onchange=()=>{
   if(take||pending||recovery||loadState==='loading'||!online()){el('edition').value=source?.release||chosen;say('Prima salva il commento e verifica la connessione.');return;}
+  if(reviewMode()==='nav4'){openCourse(true,el('edition').value);return;}
   chosen=el('edition').value;current=null;openCourse(true);
  };
  el('retry').onclick=()=>openCourse(true);
@@ -242,6 +267,18 @@ function mount(){
  for(const id of ['back','switch'])el(id).onclick=ev=>{if(take||pending||recovery){ev.preventDefault();say('Prima ferma e salva il vocale, poi cambia vista.');}};
  window.addEventListener('message',ev=>{
   if(ev.source!==frame.contentWindow||!source?.mock||source.mode!==reviewMode())return;
+  if(isG2()){
+   const d=ev.data;
+   if(d?.release!==G2.release)return;
+   if(d.type==='lean-review-toggle'){
+    const open=!root.classList.toggle('closed');
+    g2Post('lean-review-visible',{open});return;
+   }
+   if(d.type!=='lean-lab4-fasi-g2'||typeof d.id!=='string'||!ID.test(d.id)||typeof d.titolo!=='string'||
+     d.totale!==88||!Number.isInteger(d.indice)||d.indice<0||d.indice>=88||!Number.isInteger(d.phase)||d.phase<1||d.phase>10)return;
+   mockPoint={id:d.id,page:d.indice,title:d.titolo.slice(0,120),phase:d.phase};
+   tick();return;
+  }
   if(source.mode==='nav4'&&ev.data?.type==='lean-lab4-nav'){
    const {id,indice,totale,titolo,variante,varianteNome}=ev.data;
    if(!ID.test(id)||typeof id!=='string'||typeof titolo!=='string'||typeof varianteNome!=='string'||
@@ -275,10 +312,10 @@ function fullLabel(){
  const on=document.fullscreenElement===root||root.classList.contains('cxl-wide');
  set('full',on?'Esci da schermo intero':'Schermo intero');el('full').setAttribute('aria-pressed',String(on));
 }
-async function openCourse(force=false){
+async function openCourse(force=false,requested=''){
  const mode=reviewMode(), mock=isMock(mode);
  if(!route()||loadState==='loading'||sourceURL&&source?.mode===mode&&!force)return;
- loadingMock=mode;
+ loadingMock=mode;root.classList.remove('g2','closed','busy');
  if(!online()){
   if(!sourceURL||source?.mode!==mode)opening(navigator.onLine?'Accedi a Google per aprire questa revisione privata.':'Per aprire questa revisione serve una connessione.',false,navigator.onLine);
   return;
@@ -290,18 +327,25 @@ async function openCourse(force=false){
   const active=activeNav(rows);
   if(mode==='nav4'&&!active)throw new Error('La revisione del Lab 4 non è attiva nell’indice privato.');
   if(active){
-   el('switch').dataset.nav4='1';
-   if(!inLab(mode)){el('switch').href=reviewPath('nav4');el('switch').textContent=NAV4.label;}
+   el('switch').dataset.nav4=active.item.label;
+   if(!inLab(mode)){el('switch').href=reviewPath('nav4');el('switch').textContent=active.item.label;}
   }else delete el('switch').dataset.nav4;
   const available=Object.keys(EDITIONS).filter(release=>rows.filter(r=>r.Progetto===EDITIONS[release].row&&r.Edizione===release&&ID.test(r.Indice_Drive)&&ID.test(r.Cartella_audio)).length===1);
   if(!mock&&!available.length)throw new Error('La revisione del corso non è ancora configurata.');
-  const candidate=mode==='nav4'?NAV4:mode==='fasi'?PHASE:MOCKUP;
+  const archive=mode==='nav4'&&active.item===G2&&active.archive;
+  const candidate=mode==='nav4'?(archive&&requested===NAV4.release?NAV4:active.item):mode==='fasi'?PHASE:MOCKUP;
   const release=mock?candidate.release:mode==='unico'?R1:available.includes(chosen)?chosen:available.at(-1),edition=mock?candidate:EDITIONS[release];
   const matching=rows.filter(r=>r.Progetto===edition.row&&r.Edizione===release&&ID.test(r.Indice_Drive)&&ID.test(r.Cartella_audio));
   if(matching.length!==1)throw new Error(mock?'I mockup non sono ancora nel catalogo privato.':'Indice della revisione non valido.');
   const v=matching[0];if(!mock&&mode!=='unico')chosen=release;
   el('edition').replaceChildren(...available.reverse().map(k=>new Option(EDITIONS[k].label,k)));
   el('edition').value=chosen;
+  if(mode==='nav4'){
+   set('toplabel',candidate.label);
+   el('edition').hidden=!archive;
+   el('edition').replaceChildren(new Option(G2.label,G2.release),new Option('Storico · Quattro navigazioni',NAV4.release));
+   el('edition').value=release;
+  }
   const raw=await X.call('Google Drive','get_media',{fileId:v.Indice_Drive},{cache:false});
   if(!(raw instanceof Blob)||raw.size<1024||raw.size>24*1024*1024)throw new Error('La copia del corso non ha un formato valido.');
   const bytes=await raw.arrayBuffer();
@@ -311,7 +355,8 @@ async function openCourse(force=false){
   if(sourceURL)URL.revokeObjectURL(sourceURL);
   source={audioFolder:v.Cartella_audio,release,version:edition.version,mock,mode};current=null;mockPoint=null;notes=[];notesEpoch++;frame.title='Lean Up · '+edition.label;
   frame.setAttribute('sandbox',mock?'allow-scripts':'allow-scripts allow-same-origin');
-  sourceURL=URL.createObjectURL(new Blob([mock?mockHtml(bytes,mode):bytes],{type:'text/html;charset=utf-8'}));
+  if(isG2()){root.classList.add('g2','closed');el('mode').value='track';}
+  sourceURL=URL.createObjectURL(new Blob([mock&&!isG2()?mockHtml(bytes,mode):bytes],{type:'text/html;charset=utf-8'}));
   // The trusted, SHA-pinned bundle has a nested iframe and requires same origin to run.
   // Never run arbitrary Drive HTML. The course itself has connect-src 'none'.
   frame.src=sourceURL+(mode==='unico'?'#'+LAB4+'?revisione=1&passo=orientamento':'');frame.hidden=false;el('opening').hidden=true;loadState='loaded';
@@ -329,6 +374,7 @@ function target(){
   if(source.mock){
    if(!mockPoint)return null;
    const {variant,page,title,canNext}=mockPoint;
+   if(isG2())return {path:LAB4,lab:'04',step:mockPoint.id,page:1,view:'',label:title,phase:mockPoint.phase,release:G2.release};
    if(source.mode==='nav4')return {path:LAB4,lab:'04',step:mockPoint.id,page:1,view:'',
      label:'Lab 04 · '+title,orientation:mockPoint.orientation,variant};
    if(source.mode==='fasi'){
@@ -376,6 +422,7 @@ function reviewNavigation(t){
 function moveReviewPage(dir){
  const nav=reviewNavigation(target()), dest=nav?.[dir];
  if(!dest){tick();return;}
+ if(isG2()){g2Post('lean-lab4-step',{dir:dir==='prev'?-1:1});return;}
  if(source?.mock){frame.contentWindow.postMessage({type:'lean-lab4-step',dir:dir==='prev'?-1:1},'*');return;}
  const {w,kit}=nav;
  const address=(step,page)=>{
@@ -405,6 +452,7 @@ function mark(t,kind){
 }
 function tick(){
  if(!root||root.hidden)return;
+ if(isG2())root.classList.toggle('busy',!!(take||pending||recovery));
  const t=target();
  if(t&&key(t)!==key(current)){
   current=t;set('location',t.label);el('location').title=t.label;
@@ -440,7 +488,7 @@ function tick(){
 function note(t,mode,references,text,audio,audioFolder){
  const tid=String(t.step||'mappa').replace(/[^A-Za-z0-9_-]/g,'-').slice(0,90)||'page';
  return {project:PROJECT,item:'YB-'+(t.lab?'L'+t.lab:'MAP')+'-'+tid,title:t.label,kind:'course',release:source.release,version:source.version,compare:'',part:t.page==null?'':String(t.page),size:'',second:null,audioFolder,text,audio,
-  references:{schema:1,mode,target:t,points:references||[],...(source.mode==='nav4'?{orientation:t.orientation,varianteFinale:target()?.orientation||t.orientation}:source.mode==='unico'?{orientation:directions[direction]}:{})}};
+  references:{schema:1,mode,target:t,points:references||[],...(source.mode==='nav4'&&!isG2()?{orientation:t.orientation,varianteFinale:target()?.orientation||t.orientation}:source.mode==='unico'?{orientation:directions[direction]}:{})}};
 }
 async function start(){
  if(take||pending||recovery||!source)return;
@@ -534,7 +582,7 @@ function draw(){
  }
 }
 function after(){
- const visible=route();
+ const visible=route(),entering=visible&&root?.hidden;
  if(!visible&&!root)return;
  if(visible)mount();
  document.body.classList.toggle('cxl-active',visible);root.hidden=!visible;
@@ -551,16 +599,16 @@ function after(){
  }
  const navAvailable=!!el('switch').dataset.nav4;
  link.href=reviewPath(inLab(mode)?'corso':navAvailable?'nav4':'unico');
- link.textContent=inLab(mode)?'Corso completo':navAvailable?NAV4.label:'Lab 4 · Revisione unica';
+ link.textContent=inLab(mode)?'Corso completo':navAvailable?el('switch').dataset.nav4:'Lab 4 · Revisione unica';
  el('direction-bar').hidden=mode!=='unico';
  if(el('filter').dataset.view!==mode){
   el('filter').dataset.view=mode;
   el('filter').options[1].textContent=inLab(mode)?'Tutti del Lab 4 (anche precedenti)':'Tutti';
   el('filter').value=mode==='unico'?'all':'page';
  }
- set('toplabel',mode==='nav4'?NAV4.label:mode==='unico'?'Lab 4 · Revisione unica':mode==='fasi'?'Lab 4 · Fasi integrate':mock?'Lab 4 · Proposte da rivedere':'Revisione Lean Up');
- el('edition').hidden=mock||mode==='unico';
- if(loadState!=='loading'&&(!sourceURL||source?.mode!==mode)&&!(loadState==='error'&&loadingMock===mode))openCourse(true);
+ set('toplabel',mode==='nav4'?(isG2()?G2.label:NAV4.label):mode==='unico'?'Lab 4 · Revisione unica':mode==='fasi'?'Lab 4 · Fasi integrate':mock?'Lab 4 · Proposte da rivedere':'Revisione Lean Up');
+ if(mode!=='nav4'||source?.mode!==mode)el('edition').hidden=mock||mode==='unico';
+ if(loadState!=='loading'&&(!sourceURL||source?.mode!==mode||(mode==='nav4'&&entering&&!take&&!pending&&!recovery))&&!(loadState==='error'&&loadingMock===mode))openCourse(true);
  if(online()&&Date.now()-lastSync>15000){lastSync=Date.now();R.sync().catch(()=>{});}
  tick();
 }
