@@ -71,6 +71,21 @@ const isMock=mode=>mode==='nav4'||mode==='fasi'||mode==='ae';
 const isLabNote=n=>navEditions.some(edition=>edition.release===n.release)||n.release===PHASE.release||n.release===MOCKUP.release||
  /^YB-L0?4(?:-|$)/.test(n.item||'')||[n.references?.target,...(Array.isArray(n.references?.points)?n.references.points.map(p=>p?.target):[])].some(t=>['04','4'].includes(String(t?.lab)));
 const noteOrigin=n=>navEditions.find(edition=>edition.release===n.release)?.label||(n.release===PHASE.release?'Prototipo Fasi integrate':n.release===MOCKUP.release?'Mockup A–E':EDITIONS[n.release]?.label||n.release||'Edizione non indicata');
+// Only the integrity-verified C3 private review receives the phase-menu adapter.
+// Keep the frozen lesson bytes, release, IDs and learner-mode gating unchanged.
+function banco67PhaseMenu(bytes){
+ const edits=[
+  ["ids.indexOf(j+1)>phaseMax||j+1===n?'disabled':''", "(!attached&&!Kit.revisione.attiva&&ids.indexOf(j+1)>phaseMax)||j+1===n?'disabled':''"],
+  ["skip(+b.dataset.i,false);if(schermoStretto.matches)", "skip(+b.dataset.i,attached||Kit.revisione.attiva);if(schermoStretto.matches)"],
+  ["cta.textContent='Revisione  ▾';tell(true)","cta.textContent='Revisione  ▾';paint();tell(true)"]
+ ];
+ let html=new TextDecoder().decode(bytes);
+ for(const [old,replacement] of edits){
+  if(html.split(old).length!==2)throw new Error('Adattatore navigazione C3 non compatibile.');
+  html=html.replace(old,replacement);
+ }
+ return html;
+}
 function mockHtml(bytes,mode){
  const html=new TextDecoder().decode(bytes);
  const lock=`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">`;
@@ -377,7 +392,7 @@ async function openCourse(force=false,requested=''){
   if(mode==='nav4'&&active.item===BANCO67)el('edition').hidden=!archives.length;
   root.classList.toggle('banco67',release===BANCO67.release);
   if(isPhaseReader()){root.classList.add('g2','closed');el('mode').value='track';}
-  sourceURL=URL.createObjectURL(new Blob([mock&&!isPhaseReader()?mockHtml(bytes,mode):bytes],{type:'text/html;charset=utf-8'}));
+  sourceURL=URL.createObjectURL(new Blob([release===BANCO67.release?banco67PhaseMenu(bytes):mock&&!isPhaseReader()?mockHtml(bytes,mode):bytes],{type:'text/html;charset=utf-8'}));
   // The trusted, SHA-pinned bundle has a nested iframe and requires same origin to run.
   // Never run arbitrary Drive HTML. The course itself has connect-src 'none'.
   frame.src=sourceURL+(mode==='unico'?'#'+LAB4+'?revisione=1&passo=orientamento':'');frame.hidden=false;el('opening').hidden=true;loadState='loaded';
