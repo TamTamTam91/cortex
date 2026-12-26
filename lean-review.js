@@ -181,7 +181,7 @@ async function labCard(){
  if(location.hash!=='#revisione'||!online())return;
  const group=document.getElementById('cxr-catalog-LL')?.closest('.cxr-catalog-project');
  const historyBlock=group?.querySelector('.cxr-catalog-history');
- if(!historyBlock?.querySelector('a[href="#revisione/LL/lab4"]')||group.dataset.nav4)return;
+ if(group?.querySelector('a[href="#revisione/LL/lab4/"]')||!historyBlock?.querySelector('a[href="#revisione/LL/lab4"]')||group.dataset.nav4)return;
  group.dataset.nav4='pending';
  try{
   const guide=activeNav(await X.readTab('REVISIONI_INDICE',true));
